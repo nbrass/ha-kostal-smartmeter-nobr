@@ -1,32 +1,36 @@
+import inspect
 import logging
+
 from pymodbus.client import AsyncModbusTcpClient
+from pymodbus.exceptions import ModbusException
+
 from .modbus_map import SENSOR_DEFINITIONS
 
 _LOGGER = logging.getLogger(__name__)
 
+REGISTER_SIZE = {"uint16": 1, "int16": 1, "uint32": 2, "int32": 2, "uint64": 4}
 
-def group_register_blocks(sensor_defs, max_gap=2):
-    sorted_addresses = sorted(sensor_defs.keys())
+
+def group_register_blocks(sensor_defs, merge_contiguous=False):
+    """Group addresses into blocks that are read in one request each.
+
+    Only directly adjacent registers may share a block: the decoder walks the
+    block without gaps. (The old max_gap=2 variant skipped gaps when counting
+    and shifted every value after one.)
+    """
     blocks = []
     block = []
     last_end = None
 
-    for addr in sorted_addresses:
-        t = sensor_defs[addr]["type"]
-        if t in ("uint16", "int16"):
-            reg_size = 1
-        elif t in ("uint32", "int32"):
-            reg_size = 2
-        else:
-            reg_size = 4
-
-        if last_end is None or addr <= last_end + max_gap:
+    for addr in sorted(sensor_defs):
+        reg_size = REGISTER_SIZE[sensor_defs[addr]["type"]]
+        if last_end is not None and merge_contiguous and addr == last_end + 1:
             block.append((addr, reg_size))
-            last_end = addr + reg_size - 1
         else:
-            blocks.append(block)
+            if block:
+                blocks.append(block)
             block = [(addr, reg_size)]
-            last_end = addr + reg_size - 1
+        last_end = addr + reg_size - 1
     if block:
         blocks.append(block)
 
@@ -34,214 +38,124 @@ def group_register_blocks(sensor_defs, max_gap=2):
     return blocks
 
 
+def decode_registers(regs, dtype: str) -> int:
+    """Decode big-endian (high word first) registers, as the KSEM sends them.
+
+    Own decoder instead of pymodbus' convert_from_registers: its signature
+    changed between pymodbus versions, and Home Assistant core decides which
+    pymodbus version is installed.
+    """
+    value = 0
+    for word in regs:
+        value = (value << 16) | (word & 0xFFFF)
+    if dtype.startswith("int"):
+        bits = 16 * len(regs)
+        if value & (1 << (bits - 1)):
+            value -= 1 << bits
+    return value
+
+
+# One request per value, as in all releases so far. merge_contiguous=True
+# would cut the requests from ~80 to ~20 per cycle but is untested on a KSEM.
+BLOCKS = group_register_blocks(SENSOR_DEFINITIONS, merge_contiguous=False)
+
+
 class KsemModbusClient:
     def __init__(self, host: str, port: int = 502, unit_id: int = 1):
         self.host = host
         self.port = port
         self.unit_id = unit_id
-        self._client = None
+        self._client: AsyncModbusTcpClient | None = None
+        self._unit_kwarg: str | None = None
 
     async def connect(self):
-        if not self._client:
-            # old: self._client = AsyncModbusTcpClient(self.host, port=self.port)
-            # Client erzeugen (versionssicher)
-            try:
-                # Neuere pymodbus-Versionen akzeptieren unit_id direkt
-                self._client = AsyncModbusTcpClient(
-                    self.host, port=self.port, timeout=5, unit_id=self.unit_id
-                )
-            except TypeError:
-                # Ältere/andere Builds: ohne unit_id instanzieren und danach setzen
-                self._client = AsyncModbusTcpClient(
-                    self.host, port=self.port, timeout=5
-                )
-                try:
-                    setattr(self._client, "unit_id", self.unit_id)
-                except Exception:
-                    pass
-            await self._client.connect()
-            _LOGGER.debug(
-                "Modbus TCP verbunden mit %s:%s (Unit %s)",
-                self.host,
-                self.port,
-                self.unit_id,
+        if self._client and self._client.connected:
+            return
+        await self.disconnect()
+        self._client = AsyncModbusTcpClient(self.host, port=self.port, timeout=5)
+        if not await self._client.connect():
+            self._client = None
+            raise ConnectionError(
+                f"Modbus TCP {self.host}:{self.port} nicht erreichbar"
             )
+        # pymodbus renamed the unit argument: unit (2.x) -> slave (3.x)
+        # -> device_id (3.10+). Pick the one this version understands.
+        params = inspect.signature(self._client.read_holding_registers).parameters
+        self._unit_kwarg = next(
+            (name for name in ("device_id", "slave", "unit") if name in params),
+            None,
+        )
+        _LOGGER.debug(
+            "Modbus TCP verbunden mit %s:%s (Unit %s via %s)",
+            self.host,
+            self.port,
+            self.unit_id,
+            self._unit_kwarg,
+        )
 
     async def disconnect(self):
         if self._client:
-            await self._client.close()
+            # close() is synchronous in pymodbus 3.x; the old "await close()"
+            # raised a TypeError on unload
+            res = self._client.close()
+            if inspect.isawaitable(res):
+                await res
             self._client = None
             _LOGGER.debug("Modbus TCP Verbindung getrennt")
 
-    async def read_all(self):
-        if not self._client:
-            await self.connect()
+    async def _read_block(self, start: int, count: int):
+        kwargs = {"count": count}
+        if self._unit_kwarg:
+            kwargs[self._unit_kwarg] = self.unit_id
+        return await self._client.read_holding_registers(start, **kwargs)
 
-        def _decode_fallback(raw_regs, dtype: str, word_order: str = "big"):
-            """Einfacher Decoder für häufige Typen, falls convert_from_registers nicht vorhanden ist."""
-            # Modbus-Word-Order: "big" = high word zuerst (KSEM nutzt Big Endian laut Doku)
-            words = list(raw_regs)
-            if word_order.lower() != "big":
-                words = list(reversed(words))
+    async def read_all(self) -> dict:
+        """Read every mapped register.
 
-            def _u16(w0):
-                return w0 & 0xFFFF
-
-            def _s16(w0):
-                v = w0 & 0xFFFF
-                return v - 0x10000 if v & 0x8000 else v
-
-            def _u32(w0, w1):
-                return ((w0 & 0xFFFF) << 16) | (w1 & 0xFFFF)
-
-            def _s32(w0, w1):
-                u = _u32(w0, w1)
-                return u - 0x1_0000_0000 if u & 0x8000_0000 else u
-
-            def _u64(w0, w1, w2, w3):
-                return (
-                    ((w0 & 0xFFFF) << 48)
-                    | ((w1 & 0xFFFF) << 32)
-                    | ((w2 & 0xFFFF) << 16)
-                    | (w3 & 0xFFFF)
-                )
-
-            dtype = dtype.upper()
-            n = len(words)
-
-            if dtype in ("UINT16", "U16") and n >= 1:
-                return _u16(words[0])
-            if dtype in ("INT16", "S16") and n >= 1:
-                return _s16(words[0])
-
-            if dtype in ("UINT32", "U32") and n >= 2:
-                return _u32(words[0], words[1])
-            if dtype in ("INT32", "S32") and n >= 2:
-                return _s32(words[0], words[1])
-
-            if dtype in ("UINT64", "U64") and n >= 4:
-                return _u64(words[0], words[1], words[2], words[3])
-
-            # Float/andere Typen kannst du bei Bedarf ergänzen.
-            raise ValueError(
-                f"Fallback-Decoder: Unsupported dtype '{dtype}' with {n} regs"
-            )
+        Raises ConnectionError when nothing could be read, so the coordinator
+        marks the entities unavailable instead of showing them as unknown.
+        """
+        await self.connect()
 
         data = {}
-        blocks = group_register_blocks(SENSOR_DEFINITIONS, max_gap=0)
-
-        for block in blocks:
+        for block in BLOCKS:
             start = block[0][0]
             total_words = sum(size for _, size in block)
-
             try:
-                # ---------- PyModbus 2/3/4-kompatibler Read ----------
-                try:
-                    result = await self._client.read_holding_registers(
-                        address=start, count=total_words, unit=self.unit_id
-                    )
-                except TypeError:
-                    try:
-                        result = await self._client.read_holding_registers(
-                            address=start, count=total_words, slave=self.unit_id
-                        )
-                    except TypeError:
-                        try:
-                            result = await self._client.read_holding_registers(
-                                address=start, count=total_words
-                            )  # nutzt evtl. client.unit_id
-                        except TypeError:
-                            try:
-                                result = await self._client.read_holding_registers(
-                                    start, total_words
-                                )  # positionsbasiert
-                            except TypeError:
-                                result = await self._client.read_holding_registers(
-                                    start
-                                )  # letzter Fallback
-
-                # ---------- Ergebnis prüfen ----------
-                if result is None or getattr(result, "isError", lambda: False)():
-                    _LOGGER.warning(
-                        "Modbus-Fehler beim Lesen von %s-%s: %s",
-                        start,
-                        start + total_words,
-                        result,
-                    )
-                    # Disconnect to force reconnection on next read
-                    await self.disconnect()
-                    continue
-
-                registers = getattr(result, "registers", None)
-                if not registers or len(registers) < total_words:
-                    _LOGGER.warning(
-                        "Zu wenig Register erhalten (%s/%s) für Block %s-%s",
-                        0 if not registers else len(registers),
-                        total_words,
-                        start,
-                        start + total_words,
-                    )
-                    continue
-
-                # ---------- Entpacken / Konvertieren ----------
-                offset = 0
-                for addr, size in block:
-                    spec = SENSOR_DEFINITIONS[addr]
-                    raw_regs = registers[offset : offset + size]
-
-                    try:
-                        # Versuch 1: dein bisheriger Weg über DATATYPE/convert_from_registers
-                        datatype_name = spec["type"].upper()
-                        datatype_enum = getattr(
-                            getattr(self._client, "DATATYPE", None), datatype_name, None
-                        )
-                        if datatype_enum is not None and hasattr(
-                            self._client, "convert_from_registers"
-                        ):
-                            val = self._client.convert_from_registers(
-                                raw_regs,
-                                data_type=datatype_enum,
-                                # byteorder="big",  # bei Bedarf aktivieren
-                                word_order="big",
-                            )
-                        else:
-                            # Versuch 2: Fallback-Decoder (unterstützt die gängigen Integer-Typen)
-                            val = _decode_fallback(
-                                raw_regs, datatype_name, word_order="big"
-                            )
-
-                    except Exception as err:
-                        _LOGGER.warning(
-                            "Fehler beim Konvertieren von %s (Addr %s / %s Regs): %s",
-                            spec.get("name", addr),
-                            addr,
-                            size,
-                            err,
-                        )
-                        offset += size
-                        continue
-
-                    scaled_val = val * spec.get("scale", 1)
-                    _LOGGER.debug(
-                        "%s (%s): %s → skaliert: %s %s",
-                        spec.get("name", addr),
-                        addr,
-                        val,
-                        scaled_val,
-                        spec.get("unit", ""),
-                    )
-                    data[spec["name"]] = scaled_val
-                    offset += size
-
-            except Exception as e:
-                _LOGGER.exception(
-                    "Fehler beim Modbus-Blocklesen (Start=0x%04X, Words=%s): %s",
-                    start,
-                    total_words,
-                    e,
-                )
-                # Disconnect to force reconnection on next read
+                result = await self._read_block(start, total_words)
+            except (ModbusException, OSError) as err:  # connection lost: stop cycle
+                _LOGGER.debug("Modbus-Lesefehler bei %s: %s", start, err)
                 await self.disconnect()
+                break
 
-        _LOGGER.debug("Alle OBIS-Daten gelesen: %s", data)
+            if result is None or result.isError():
+                # Single block refused (e.g. register not supported): skip it
+                _LOGGER.debug(
+                    "Modbus-Fehler beim Lesen von %s-%s: %s",
+                    start,
+                    start + total_words - 1,
+                    result,
+                )
+                continue
+
+            registers = getattr(result, "registers", None) or []
+            if len(registers) < total_words:
+                _LOGGER.debug(
+                    "Zu wenig Register erhalten (%s/%s) für Block %s",
+                    len(registers),
+                    total_words,
+                    start,
+                )
+                continue
+
+            offset = 0
+            for addr, size in block:
+                spec = SENSOR_DEFINITIONS[addr]
+                val = decode_registers(registers[offset : offset + size], spec["type"])
+                data[addr] = val * spec.get("scale", 1)
+                offset += size
+
+        if not data:
+            raise ConnectionError("Keine Modbus-Register gelesen")
+        _LOGGER.debug("Alle Modbus-Daten gelesen: %s", data)
         return data

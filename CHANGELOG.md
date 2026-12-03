@@ -6,6 +6,90 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This file was started with the changes below; see the git history for earlier
 changes.
 
+## 0.7.0
+
+A full review of the integration. Unique IDs are unchanged, so existing
+entities, their history and their entity IDs are kept.
+
+### Changed
+
+- All entities use `has_entity_name`. Names are now in sentence case and are
+  shown together with the device name, e.g. "Smartmeter Active power import"
+  or "Wallbox Charging power". The OBIS "+/-" suffixes are spelled out as
+  "import/export". **Existing installations keep their entity IDs**; new
+  installations get IDs like `sensor.smartmeter_active_power_import`,
+  `sensor.wallbox_charging_power` and `select.wallbox_charge_mode`.
+- The wallbox device is named after its label in the KSEM (fallback
+  "Wallbox") and is linked to the Smartmeter device (`via_device`).
+- Values that could not be read are shown as unknown/unavailable instead of
+  made-up defaults (phase switching, battery usage, available charging power,
+  per-phase charging power, quotas before the first WebSocket message).
+- Routine log messages moved from info/warning to debug. A dropped charge mode
+  WebSocket is reported once per outage instead of every 30 seconds.
+
+### Fixed
+
+- Changing *Min PV power* or *Min charging power* before the charge mode was
+  known (no WebSocket message yet) sent `"mode": "lock"` and stopped charging.
+  The change is now refused with an error and nothing is sent.
+- Unloading or reloading the integration raised a `TypeError` (pymodbus 3.x
+  `close()` is synchronous).
+- The Modbus unit ID is passed with the argument name of the installed
+  pymodbus version (`device_id`, `slave` or `unit`), chosen once on connect.
+  The old chain of `except TypeError` retries per read is gone, as is the
+  version-dependent `convert_from_registers` (own big-endian decoder).
+- When the KSEM is unreachable via Modbus, the Modbus sensors become
+  unavailable instead of keeping stale values, and the connection is rebuilt
+  on the next cycle.
+- The select platform added its entities again on every coordinator update
+  when no wallbox was known at startup. Late-added wallbox entities are now
+  created exactly once on all platforms, and their listeners are removed on
+  unload (before, the old coordinator kept polling after a reload).
+- Wallbox entities could end up on two different wallbox devices. The device
+  is now built in one place (`helper.build_wallbox_device_info`).
+- Setup: an unreachable KSEM now makes Home Assistant retry
+  (`ConfigEntryNotReady`), a wrong password shows a clear error
+  (`ConfigEntryError`). A missing serial or MAC no longer breaks the device
+  registry.
+- REST client: 15 s request timeout (a hanging request blocked updates for
+  minutes), responses are always released, the token is renewed 30 s before
+  it expires, and a rejected login (HTTP 400/401/403) is reported as invalid
+  authentication. Pausing charging no longer fails on the KSEM's non-JSON
+  answer.
+- Wallbox details no longer overwrite the state and label from the wallbox
+  list.
+- The charge mode WebSocket uses a heartbeat, so a connection the KSEM drops
+  silently is detected and re-established.
+- Config flow: the KSEM serial is used as unique ID, so the same meter can't
+  be added twice (a changed IP address is updated instead). Spaces and a
+  trailing slash in the host are removed. Error messages are translated (the
+  old `auth` error had no text).
+
+### Added
+
+- Device and state classes for reactive/apparent power, power factor,
+  frequency, per-phase energy, session duration, CPU temperature and memory
+  sizes. Energy counters (Wh, VAh, varh) are `total_increasing` and can be
+  used in the energy dashboard.
+- English and German translations (`strings.json`, `translations/`).
+- `hacs.json`, so the repository can be added to HACS as a custom repository.
+- Test suite with a mocked KSEM (`tests/`, 99 % branch coverage, snapshot
+  tests per platform) and a GitHub workflow running hassfest, the HACS
+  validation, ruff and the tests (fails below 95 % coverage).
+
+### Not verified on a device
+
+- `EvChargingPower` from the REST API is documented in mW (see `api.md`), the
+  per-phase charging power sensors report it as W. Compare with the Modbus
+  *Charging power* sensor while a car is charging.
+- *Pause charging* is on when the raw wallbox state contains `Paused`
+  (unchanged from earlier versions).
+
+### Removed
+
+- `wallbox_dashboard.yaml` and its backup (private dashboards of a previous
+  maintainer).
+
 ## 0.6.5
 
 ### Breaking

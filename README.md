@@ -1,68 +1,99 @@
 # Kostal Smartmeter and Enector Integration for Home Assistant
 
-[![Static Badge](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://github.com/hacs/integration) 
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/MeisterTR/ha-kostal-smartmeter/total?style=for-the-badge)
-![GitHub Issues or Pull Requests](https://img.shields.io/github/issues/MeisterTR/ha-kostal-smartmeter?style=for-the-badge)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://github.com/hacs/integration)
+[![GitHub Release](https://img.shields.io/github/v/release/nbrass/ha-kostal-smartmeter-nobr?style=for-the-badge)](https://github.com/nbrass/ha-kostal-smartmeter-nobr/releases)
+[![Validate](https://img.shields.io/github/actions/workflow/status/nbrass/ha-kostal-smartmeter-nobr/validate.yml?branch=main&style=for-the-badge&label=validate)](https://github.com/nbrass/ha-kostal-smartmeter-nobr/actions/workflows/validate.yml)
 
-![GitHub Release Date](https://img.shields.io/github/release-date-pre/MeisterTR/ha-kostal-smartmeter?style=for-the-badge&label=Latest%20Beta%20Release) [![GitHub Release](https://img.shields.io/github/v/release/MeisterTR/ha-kostal-smartmeter?include_prereleases&style=for-the-badge)](https://github.com/MeisterTR/ha-kostal-smartmeter/releases)
+Local integration of the **KOSTAL Smart Energy Meter (KSEM)** and a connected
+**KOSTAL ENECTOR** wallbox, using the KSEM's REST API, its WebSocket and
+Modbus TCP. No cloud.
 
-![GitHub Release Date](https://img.shields.io/github/release-date/MeisterTR/ha-kostal-smartmeter?style=for-the-badge&label=Latest%20Release) [![GitHub Release](https://img.shields.io/github/v/release/MeisterTR/ha-kostal-smartmeter?style=for-the-badge)](https://github.com/MeisterTR/ha-kostal-smartmeter/releases)
-
+This is a fork of [MeisterTR/ha-kostal-smartmeter](https://github.com/MeisterTR/ha-kostal-smartmeter)
+(via HenrikSte's `ksemhst` fork) with its own domain `ksemnobr`, so it can be
+installed next to the original. See the [CHANGELOG](CHANGELOG.md) for what
+changed.
 
 ---
+
 ## 📁 Installation
 
 ### 📦 HACS (custom repository)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MeisterTR&repository=ha-kostal-smartmeter&category=Integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=nbrass&repository=ha-kostal-smartmeter-nobr&category=Integration)
 
-### 🧰 Manual Installation (alternative)
+Or in HACS: *⋮ → Custom repositories*, add
+`https://github.com/nbrass/ha-kostal-smartmeter-nobr` with type *Integration*,
+then download **Kostal Smartmeter NoBr** and restart Home Assistant.
 
-1. Download this repository as ZIP or clone it.  
-2. Copy the folder `custom_components/ksem/` into your Home Assistant config directory:  
+### 🧰 Manual installation
 
-## 🔧 Purpose
+1. Download the latest release (`ksemnobr.zip`) or clone this repository.
+2. Copy the folder `custom_components/ksemnobr/` into the `custom_components/`
+   folder of your Home Assistant configuration directory.
+3. Restart Home Assistant.
 
-The **KSEM Smartmeter Integration** enables seamless integration of the **KOSTAL Smart Energy Meter (KSEM)** and connected **Kostal Enector wallboxes** into Home Assistant.  
+### ⚙️ Setup
 
-This custom component provides **local access** to real-time energy and charging data via the **built-in REST API** and **WebSocket interfaces** – without any dependency on the cloud.  
-
-With this integration you can:  
-- Monitor **live charging data**, grid consumption, PV production, and household energy usage  
-- Control **charging modes** (e.g. solar-only, grid, hybrid, locked)  
-- Switch between **1-phase, 3-phase, or automatic** charging  
-- Set **minimum PV / charging quotas** and manage load balancing  
-- Expose all values to Home Assistant’s **energy dashboard**, automations, and scripts  
-
-This makes it possible to build advanced automations such as:  
-- Charging your EV only with PV surplus  
-- Prioritizing house or battery consumption before charging the car  
-- Dynamically adjusting charging power based on current load  
-- Using Tibber or other dynamic tariffs to optimize charging costs  
-
-In short: **complete local control and monitoring of your KSEM and wallbox directly in Home Assistant.**  
+*Settings → Devices & services → Add integration → Kostal Smartmeter NoBr*,
+then enter the KSEM's IP address and the password of its web interface
+(user `admin`). Modbus TCP must be enabled on the KSEM (port 502, unit 1).
 
 ---
 
-## 🚀 Features
+## 🔧 What you get
 
-- ✅ Local authentication with password  
-- ✅ REST API communication for configuration and status  
-- ✅ WebSocket subscription for live charging data  
-- ✅ Sensor entities:  
-  - Charging state, phases, current, voltage, power  
-  - Wallbox device info  
-  - Energy and load data  
-- ✅ Control entities:  
-  - Charging mode (`net`, `pv`, `hybrid`, `locked`)  
-  - Phase switching (`1-phase`, `3-phase`, `auto`)  
-  - Battery usage toggle  
-  - Minimum PV / charging power quota (adjustable)  
-- 🔄 Automatic updates from WebSocket for live control values  
-- 🔜 Future: Energy dashboard support  
+Devices: **Smartmeter** and, if the KSEM knows a wallbox, **Wallbox**
+(named after its label in the KSEM). Entity IDs below are those of a new
+installation with the default device names.
+
+| Entity | Source | Notes |
+|---|---|---|
+| `sensor.smartmeter_active_power_import` / `_export`, per phase, reactive/apparent power, voltage, current, power factor, frequency | Modbus, 10 s | |
+| `sensor.smartmeter_active_energy_import` / `_export` (and per phase) | Modbus | `total_increasing`, usable in the energy dashboard |
+| `sensor.smartmeter_sum_*`, `sensor.smartmeter_grid_power_total`, `sensor.smartmeter_system_state_of_charge` | Modbus | KOSTAL "sum" registers |
+| `sensor.smartmeter_cpu_load`, `_cpu_temperature`, memory | REST, 30 s | diagnostic |
+| `sensor.wallbox_state` | REST | e.g. `Connected`, `Charging`; sub-state as attribute |
+| `sensor.wallbox_status`, `sensor.wallbox_evse_status` | Modbus | enum (registers 49206, 49200) |
+| `sensor.wallbox_charging_power`, `_charged_energy`, `_session_duration`, charging current per phase | Modbus | |
+| `sensor.wallbox_available_charging_power`, `sensor.wallbox_charging_power_l1/l2/l3` | REST | curtailment details as attributes |
+| `select.wallbox_charge_mode` | WebSocket / REST | Lock, Power, Solar Pure, Solar Plus mode |
+| `select.wallbox_phase_switching` | REST | 1 phase, 3 phases, automatic (the KSEM takes up to 3 min to switch) |
+| `number.wallbox_min_pv_power`, `number.wallbox_min_charging_power` | WebSocket / REST | quotas of the Solar Plus mode, % |
+| `switch.wallbox_pause_charging`, `switch.wallbox_battery_usage_during_pv` | REST | |
+
+The charge mode and the quotas are only sent by the KSEM when they change.
+Until the first message after a (re)start they are unknown, and changing a
+quota is refused, so the integration never overwrites the charge mode with a
+guess.
+
+### Not verified on a device
+
+- The REST value `EvChargingPower` is documented in mW (see [api.md](api.md));
+  the per-phase charging power sensors report it as W.
+- *Pause charging* is detected by `Paused` in the raw wallbox state.
+
+Reports with real values are welcome.
 
 ---
 
+## 🧪 Development
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements_test.txt ruff
+.venv/bin/ruff check custom_components tests
+.venv/bin/pytest --cov=custom_components/ksemnobr --cov-branch --cov-report=term-missing
+```
+
+The tests mock the KSEM (REST via `aioclient_mock`, Modbus and the charge
+mode WebSocket replaced by fakes), no device is needed. Entity attributes are
+checked with snapshots (`tests/snapshots/`); after an intended change run
+`pytest --snapshot-update` and review the diff. CI fails below 95 % coverage.
+`api.md` documents the (unofficial) KSEM API.
+
+---
+
+## 📄 License
 
 ```text
 MIT License

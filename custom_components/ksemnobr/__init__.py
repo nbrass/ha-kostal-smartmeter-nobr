@@ -1,18 +1,28 @@
-import logging
+import asyncio
 import datetime
+import logging
+
+import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
-from datetime import timedelta
+
+from .api import InvalidAuth, KsemClient
 from .const import DOMAIN
-from .api import KsemClient
-from .helper import parse_wallbox_state
+from .helper import (
+    build_wallbox_device_info,
+    first_evse_from_coordinator,
+    parse_wallbox_state,
+)
 from .modbus_helper import KsemModbusClient
-import asyncio
 
 _LOGGER = logging.getLogger(__name__)
+
+# Errors of optional REST calls: logged and shown as "unknown", never fatal.
+# ValueError covers malformed JSON bodies.
+_REST_ERRORS = (aiohttp.ClientError, TimeoutError, ValueError, InvalidAuth)
 PLATFORMS = ["sensor", "number", "select", "switch"]
 
 
@@ -22,7 +32,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    _LOGGER.info("Setup entry %s", entry.entry_id)
+    _LOGGER.debug("Setup entry %s", entry.entry_id)
     hass.data.setdefault(DOMAIN, {})
 
     host = entry.data["host"]
@@ -30,11 +40,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     client = KsemClient(hass, host, password)
     modbus_client = KsemModbusClient(host)
 
+    # Device info first: without it there is no serial for the unique IDs.
+    # Raising ConfigEntryNotReady makes HA retry instead of failing for good.
+    try:
+        info = await client.get_device_info() or {}
+    except InvalidAuth as err:
+        raise ConfigEntryError(f"KSEM-Passwort ungültig: {err}") from err
+    except (aiohttp.ClientError, TimeoutError) as err:
+        raise ConfigEntryNotReady(f"KSEM {host} nicht erreichbar: {err}") from err
+
+    # Fallback keeps identifiers valid; (DOMAIN, None) would break the registry
+    serial = info.get("Serial") or entry.entry_id
+    mac = info.get("Mac")
+
     async def _update_smartmeter():
         try:
             return await client.get_device_status()
         except Exception as err:
-            raise UpdateFailed(f"Smartmeter-Fehler: {err}")
+            raise UpdateFailed(f"Smartmeter-Fehler: {err}") from err
 
     async def _update_wallbox():
         """Robuster WB-Update:
@@ -50,7 +73,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         result = []
         for evse in evse_list or []:
-            # Kopie und Basisfelder
             wb = dict(evse)
             wb["state"] = evse.get("state", "")
             uuid = wb.get("uuid")
@@ -58,47 +80,46 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             main_state = (main_state or "").lower()
 
             # Wenn evselist bereits einen Kommunikationsfehler signalisiert, Details überspringen
-            if "error" in main_state or main_state == "offline":
+            if "error" in main_state or main_state == "offline" or not uuid:
                 wb["available"] = False
                 wb["details"] = None
                 result.append(wb)
                 continue
 
-            # Details mit Timeout 'best effort'
             try:
                 details = await asyncio.wait_for(
                     client.get_evse_details(uuid), timeout=5.0
                 )
                 wb["available"] = True
                 wb["details"] = details
-                wb.update(details or {})
-            except Exception as err:
-                _LOGGER.warning(
-                    "Wallbox-Details für %s nicht erreichbar: %s", uuid, err
-                )
+                # Details must not overwrite the list's own state/label/uuid
+                for key, value in (details or {}).items():
+                    wb.setdefault(key, value)
+            except _REST_ERRORS as err:
+                _LOGGER.debug("Wallbox-Details für %s nicht erreichbar: %s", uuid, err)
                 wb["available"] = False
                 wb["details"] = None
             result.append(wb)
 
-        # optionale Zusatzinfos sind nicht kritisch
+        # Optional data: None means "unknown", never a made-up default
         try:
             res = await client.get_phase_switching()
-            phase_usage = res.get("phase_usage", 0)
-        except Exception as err:
-            _LOGGER.warning("Phasenumschaltung konnte nicht geladen werden: %s", err)
-            phase_usage = 0
+            phase_usage = (res or {}).get("phase_usage")
+        except _REST_ERRORS as err:
+            _LOGGER.debug("Phasenumschaltung konnte nicht geladen werden: %s", err)
+            phase_usage = None
         try:
             config = await client.get_energyflow_config()
-        except Exception as err:
-            _LOGGER.warning(
+        except _REST_ERRORS as err:
+            _LOGGER.debug(
                 "Energiefluss-Konfiguration konnte nicht geladen werden: %s", err
             )
-            config = {}
+            config = None
         try:
             evse_state = await client.get_evse_state()
-        except Exception as err:
-            _LOGGER.warning("EVSE-Status konnte nicht geladen werden: %s", err)
-            evse_state = {}
+        except _REST_ERRORS as err:
+            _LOGGER.debug("EVSE-Status konnte nicht geladen werden: %s", err)
+            evse_state = None
 
         return {
             "evse": result,  # Liste kann leer sein -> System ohne Wallbox
@@ -109,13 +130,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     async def _update_modbus():
         try:
-            return await modbus_client.read_all()  # liest das komplette Mapping
+            return await modbus_client.read_all()
         except Exception as err:
-            raise UpdateFailed(f"Modbus-Fehler: {err}")
+            raise UpdateFailed(f"Modbus-Fehler: {err}") from err
 
     smart_coordinator = DataUpdateCoordinator(
         hass,
         _LOGGER,
+        config_entry=entry,
         name="ksem_smartmeter",
         update_method=_update_smartmeter,
         update_interval=datetime.timedelta(seconds=30),
@@ -123,6 +145,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     wallbox_coordinator = DataUpdateCoordinator(
         hass,
         _LOGGER,
+        config_entry=entry,
         name="ksem_wallbox",
         update_method=_update_wallbox,
         update_interval=datetime.timedelta(seconds=30),
@@ -130,41 +153,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     modbus_coordinator = DataUpdateCoordinator(
         hass,
         _LOGGER,
+        config_entry=entry,
         name="ksem_modbus_all",
         update_method=_update_modbus,
         update_interval=datetime.timedelta(seconds=10),
     )
 
-    await smart_coordinator.async_refresh()
+    await smart_coordinator.async_config_entry_first_refresh()
+    # Best effort: these recover on their own, entities stay unavailable meanwhile
     await wallbox_coordinator.async_refresh()
     await modbus_coordinator.async_refresh()
 
-    info = await client.get_device_info()
-    mac = info.get("Mac")
-    serial = info.get("Serial")
-    model = info.get("ProductName")
-    fw = info.get("FirmwareVersion")
-    hw = info.get("DeviceType")
-
     device_info = DeviceInfo(
         identifiers={(DOMAIN, serial)},
-        connections={(CONNECTION_NETWORK_MAC, mac)},
         name="Smartmeter",
         manufacturer="Kostal",
-        model=model,
-        hw_version=hw,
-        sw_version=fw,
+        model=info.get("ProductName"),
+        hw_version=info.get("DeviceType"),
+        sw_version=info.get("FirmwareVersion"),
+        serial_number=serial,
         configuration_url=f"http://{host}",
     )
+    if mac:
+        device_info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
 
-    wallbox_device_info = DeviceInfo(
-        identifiers={(DOMAIN, f"{serial}_wallbox")},
-        name="Wallbox",
-        manufacturer="Kostal",
-        model="Enector",
-        via_device=(DOMAIN, serial),
-    )
-
+    wb = first_evse_from_coordinator(wallbox_coordinator)
 
     hass.data[DOMAIN][entry.entry_id] = {
         "client": client,
@@ -173,7 +186,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "wallbox_coordinator": wallbox_coordinator,
         "modbus_coordinator": modbus_coordinator,
         "device_info": device_info,
-        "wallbox_device_info": wallbox_device_info,
+        # None until a wallbox is known; helper.wallbox_device_info() fills it later
+        "wallbox_device_info": build_wallbox_device_info(wb, serial) if wb else None,
         "serial": serial,
     }
 
@@ -182,17 +196,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    unload_ok = all(
-        [
-            await hass.config_entries.async_forward_entry_unload(entry, platform)
-            for platform in PLATFORMS
-        ]
-    )
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        # Disconnect Modbus client to free TCP socket
-        data = hass.data[DOMAIN].get(entry.entry_id, {})
+        data = hass.data[DOMAIN].pop(entry.entry_id, {})
         modbus_client = data.get("modbus_client")
         if modbus_client:
             await modbus_client.disconnect()
-        hass.data[DOMAIN].pop(entry.entry_id)
     return unload_ok

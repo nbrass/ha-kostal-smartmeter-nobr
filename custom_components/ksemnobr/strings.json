@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kostal Smart Energy Meter",
+        "data": {
+          "host": "Host",
+          "password": "Password"
+        },
+        "data_description": {
+          "host": "IP address or host name of the KSEM, e.g. 192.168.1.60",
+          "password": "Password of the KSEM web interface (user admin)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid authentication",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "Device is already configured"
+    }
+  },
+  "exceptions": {
+    "charge_mode_unknown": {
+      "message": "The current charge mode is not known yet (no data from the KSEM WebSocket). The value was not sent so that the charge mode is not overwritten. Try again in a moment."
+    }
+  }
+}

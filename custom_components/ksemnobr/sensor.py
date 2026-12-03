@@ -1,31 +1,40 @@
 import logging
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.helpers.device_registry import DeviceInfo
-from .const import DOMAIN
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.loader import async_get_integration
-from .modbus_map import SENSOR_DEFINITIONS
-from homeassistant.components.sensor import SensorDeviceClass
-from .helper import (  # <- Helpers from helper.py
+
+from .const import DOMAIN
+from .helper import (
     first_evse_from_coordinator,
     parse_wallbox_state,
+    setup_wallbox_entities,
 )
+from .modbus_map import SENSOR_DEFINITIONS
 
 _LOGGER = logging.getLogger(__name__)
 
+# key: (name, unit, device class)
 SENSOR_TYPES = {
-    "CpuLoad": ("CPU Load", "%"),
-    "CpuTemp": ("CPU Temperature", "°C"),
-    "RamFree": ("RAM Free", "kB"),
-    "RamTotal": ("RAM Total", "kB"),
-    "FlashAppFree": ("Flash App Free", "B"),
-    "FlashAppTotal": ("Flash App Total", "B"),
-    "FlashDataFree": ("Flash Data Free", "B"),
-    "FlashDataTotal": ("Flash Data Total", "B"),
+    "CpuLoad": ("CPU load", "%", None),
+    "CpuTemp": ("CPU temperature", "°C", SensorDeviceClass.TEMPERATURE),
+    "RamFree": ("RAM free", "kB", SensorDeviceClass.DATA_SIZE),
+    "RamTotal": ("RAM total", "kB", SensorDeviceClass.DATA_SIZE),
+    "FlashAppFree": ("Flash app free", "B", SensorDeviceClass.DATA_SIZE),
+    "FlashAppTotal": ("Flash app total", "B", SensorDeviceClass.DATA_SIZE),
+    "FlashDataFree": ("Flash data free", "B", SensorDeviceClass.DATA_SIZE),
+    "FlashDataTotal": ("Flash data total", "B", SensorDeviceClass.DATA_SIZE),
 }
+
+# Units of counters that only grow (resets are detected by HA)
+TOTAL_UNITS = ("Wh", "kWh", "VAh", "varh")
 
 
 async def async_setup_entry(
@@ -33,197 +42,149 @@ async def async_setup_entry(
 ) -> None:
     data = hass.data[DOMAIN][entry.entry_id]
     smart = data["smart_coordinator"]
-    wallbox = data.get("wallbox_coordinator")  # can be None
+    wallbox = data["wallbox_coordinator"]
     modbus = data["modbus_coordinator"]
     device_info = data["device_info"]
     serial = data["serial"]
 
-    # 1) Smartmeter entities always
-    smartmeter_entities = [
-        KsemSmartmeterSensor(smart, key, name, unit, device_info, serial)
-        for key, (name, unit) in SENSOR_TYPES.items()
+    entities: list[SensorEntity] = [
+        KsemSmartmeterSensor(smart, key, name, unit, device_class, device_info, serial)
+        for key, (name, unit, device_class) in SENSOR_TYPES.items()
     ]
 
     # Integration version sensor (from manifest.json).
     # No device_info on purpose: it must stay visible even if the
     # Smartmeter/Wallbox device is disabled by the user.
     integration = await async_get_integration(hass, DOMAIN)
-    smartmeter_entities.append(
-        KsemVersionSensor(str(integration.version), serial)
-    )
+    entities.append(KsemVersionSensor(str(integration.version), serial))
 
-    # 2) Exactly ONE wallbox (if available)
-    wallbox_entities: list = []
-    wallbox_device_info: DeviceInfo | None = None
-    wb_entities_created = False  # Flag: we have already created WB entities
-
-    wb = first_evse_from_coordinator(wallbox) if wallbox else None
-    if wb:
-        uuid = wb.get("uuid")
-        label = wb.get("label", "Wallbox")
-        model = wb.get("model", "")
-        details = wb.get("details") or {}
-        wb_serial = details.get("serial", uuid)
-        version = details.get("version", "")
-
-        wallbox_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"wallbox-{uuid}")},
-            name=f"Wallbox {label}",
-            model=model,
-            serial_number=wb_serial,
-            sw_version=version,
-            manufacturer="Kostal",
-        )
-
-        wallbox_entities.append(
-            KsemWallboxSensor(wallbox, uuid, f"{label} State", model, wb_serial, version)
-        )
-        wb_entities_created = True
-
-    # 3) OBIS/Modbus entities (for device:"wallbox" only, if WB-DeviceInfo exists)
-    obis_entities = []
+    # Modbus values. Wallbox registers go to the wallbox device if it is known
+    # now; the device is part of the unique ID, so it must not change later.
+    wb_device_info = data.get("wallbox_device_info")
     for addr, spec in SENSOR_DEFINITIONS.items():
         info = (
-            wallbox_device_info
-            if spec.get("device") == "wallbox" and wallbox_device_info
+            wb_device_info
+            if spec.get("device") == "wallbox" and wb_device_info
             else device_info
         )
-        obis_entities.append(KsemObisModbusSensor(modbus, addr, spec, info))
+        entities.append(KsemObisModbusSensor(modbus, addr, spec, info))
 
-    # 4) Optionaler WB-Leistungssensor: nur, wenn Coordinator existiert
-    more_entities = []
-    if wallbox:
-        evse_power_entity = KsemEvseAvailablePowerSensor(
-            wallbox, wallbox_device_info or device_info
-        )
-        more_entities.append(evse_power_entity)
-        # L1, L2, L3 charging power as separate sensors
-        more_entities.append(KsemEvseChargingPowerSensor(wallbox, wallbox_device_info or device_info, "l1", "Enector Charging L1"))
-        more_entities.append(KsemEvseChargingPowerSensor(wallbox, wallbox_device_info or device_info, "l2", "Enector Charging L2"))
-        more_entities.append(KsemEvseChargingPowerSensor(wallbox, wallbox_device_info or device_info, "l3", "Enector Charging L3"))
+    async_add_entities(entities)
 
-    hass.data[DOMAIN][entry.entry_id]["wallbox_device_info"] = wallbox_device_info
-    # 5) Now add everything
-    async_add_entities(
-        smartmeter_entities + wallbox_entities + obis_entities + more_entities
-    )
+    def _wallbox_entities(wb, wb_info):
+        uuid = wb.get("uuid")
+        return [
+            KsemWallboxSensor(wallbox, uuid, wb_info),
+            KsemEvseAvailablePowerSensor(wallbox, wb_info),
+            *(
+                KsemEvseChargingPowerSensor(wallbox, wb_info, phase)
+                for phase in ("l1", "l2", "l3")
+            ),
+        ]
 
-    # 6) If no WB was available at startup: automatically pull it later
-    if wallbox and not wb_entities_created:
+    setup_wallbox_entities(hass, entry, _wallbox_entities, async_add_entities)
 
-        async def _maybe_add_single_wb():
-            nonlocal wallbox_device_info, wb_entities_created
-            wb_now = first_evse_from_coordinator(wallbox)
-            if not wb_now or wb_entities_created:
-                return
-            uuid = wb_now.get("uuid")
-            label = wb_now.get("label", "Wallbox")
-            model = wb_now.get("model", "")
-            details = wb_now.get("details") or {}
-            wb_serial = details.get("serial", uuid)
-            version = details.get("version", "")
 
-            wallbox_device_info = DeviceInfo(
-                identifiers={(DOMAIN, f"wallbox-{uuid}")},
-                name=f"Wallbox {label}",
-                model=model,
-                serial_number=wb_serial,
-                sw_version=version,
-                manufacturer="Kostal",
-            )
-            hass.data[DOMAIN][entry.entry_id]["wallbox_device_info"] = (
-                wallbox_device_info
-            )
-            new_entities = [
-                KsemWallboxSensor(
-                    wallbox, uuid, f"{label} State", model, wb_serial, version
-                )
-            ]
-            async_add_entities(new_entities)
-            wb_entities_created = True
-
-        def _wb_listener():
-            hass.async_create_task(_maybe_add_single_wb())
-
-        wallbox.async_add_listener(_wb_listener)
-        await _maybe_add_single_wb()  # gleich einmal versuchen
+def _evse_state(coordinator) -> dict:
+    return (coordinator.data or {}).get("evse_state") or {}
 
 
 class KsemEvseAvailablePowerSensor(CoordinatorEntity, SensorEntity):
+    _attr_has_entity_name = True
+    _attr_name = "Available charging power"
+    _attr_native_unit_of_measurement = "W"
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
     def __init__(self, coordinator, device_info):
         super().__init__(coordinator)
-        self._attr_name = "Available Charging Power"
         self._attr_unique_id = "ksem_evse_available_power"
-        self._attr_native_unit_of_measurement = "W"
         self._attr_device_info = device_info
-        self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(_evse_state(self.coordinator))
 
     @property
     def native_value(self):
-        state = (self.coordinator.data or {}).get("evse_state", {})
+        curtail = _evse_state(self.coordinator).get("CurtailmentSetpoint") or {}
         try:
-            curtail = state.get("CurtailmentSetpoint", {})
-            total_ma = (
-                curtail.get("l1", 0) + curtail.get("l2", 0) + curtail.get("l3", 0)
-            )
-            return round((total_ma / 1000) * 230)
-        except Exception as e:
-            _LOGGER.warning("Fehler bei Umrechnung der Ladeleistung: %s", e)
+            total_ma = sum(curtail.get(p, 0) for p in ("l1", "l2", "l3"))
+        except TypeError:
             return None
+        return round((total_ma / 1000) * 230)
 
     @property
     def extra_state_attributes(self):
-        state = (self.coordinator.data or {}).get("evse_state", {})
-        attrs = {
-            "Curtailment_L2": state.get("CurtailmentSetpoint", {}).get("l2", 0),
-            "Curtailment_L3": state.get("CurtailmentSetpoint", {}).get("l3", 0),
-            "Curtailment_total": state.get("CurtailmentSetpoint", {}).get("total", 0),
-            "ChargingPower_L1": state.get("EvChargingPower", {}).get("l1", 0),
-            "ChargingPower_L2": state.get("EvChargingPower", {}).get("l2", 0),
-            "ChargingPower_L3": state.get("EvChargingPower", {}).get("l3", 0),
-            "ChargingPower_total": state.get("EvChargingPower", {}).get("total", 0),
+        state = _evse_state(self.coordinator)
+        curtail = state.get("CurtailmentSetpoint") or {}
+        power = state.get("EvChargingPower") or {}
+        grid = state.get("GridPowerLimit") or {}
+        pv = state.get("PVPowerLimit") or {}
+        return {
+            "Curtailment_L1": curtail.get("l1", 0),
+            "Curtailment_L2": curtail.get("l2", 0),
+            "Curtailment_L3": curtail.get("l3", 0),
+            "Curtailment_total": curtail.get("total", 0),
+            "ChargingPower_L1": power.get("l1", 0),
+            "ChargingPower_L2": power.get("l2", 0),
+            "ChargingPower_L3": power.get("l3", 0),
+            "ChargingPower_total": power.get("total", 0),
             "OverloadProtectionActive": state.get("OverloadProtectionActive"),
-            "GridPowerLimit": state.get("GridPowerLimit", {}).get("Power"),
-            "GridLimitActive": state.get("GridPowerLimit", {}).get("Active"),
-            "PVPowerLimit": state.get("PVPowerLimit", {}).get("Power"),
-            "PVLimitActive": state.get("PVPowerLimit", {}).get("Active"),
+            "GridPowerLimit": grid.get("Power"),
+            "GridLimitActive": grid.get("Active"),
+            "PVPowerLimit": pv.get("Power"),
+            "PVLimitActive": pv.get("Active"),
         }
-        return attrs
 
 
 class KsemEvseChargingPowerSensor(CoordinatorEntity, SensorEntity):
-    """Sensor for L1/L2/L3 charging power extracted from evse_state"""
-    def __init__(self, coordinator, device_info, phase: str, name: str):
+    """Sensor for L1/L2/L3 charging power extracted from evse_state.
+
+    TODO: api.md documents EvChargingPower in mW, this sensor reports the raw
+    value as W. Compare with the Modbus "Charging power" while a car charges
+    before relying on it.
+    """
+
+    _attr_has_entity_name = True
+    _attr_native_unit_of_measurement = "W"
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator, device_info, phase: str):
         super().__init__(coordinator)
         self._phase = phase  # "l1", "l2", "l3"
-        self._attr_name = name
+        self._attr_name = f"Charging power {phase.upper()}"
         self._attr_unique_id = f"ksem_evse_charging_power_{phase}"
-        self._attr_native_unit_of_measurement = "W"
         self._attr_device_info = device_info
-        self._attr_state_class = SensorStateClass.MEASUREMENT
-        self._attr_device_class = SensorDeviceClass.POWER
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(_evse_state(self.coordinator))
 
     @property
     def native_value(self):
-        state = (self.coordinator.data or {}).get("evse_state", {})
-        charging_power = state.get("EvChargingPower", {})
-        return charging_power.get(self._phase, 0)
+        power = _evse_state(self.coordinator).get("EvChargingPower") or {}
+        return power.get(self._phase)
 
 
 class KsemSmartmeterSensor(CoordinatorEntity, SensorEntity):
-    def __init__(self, coordinator, key, name, unit, device_info, serial):
+    _attr_has_entity_name = True
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator, key, name, unit, device_class, device_info, serial):
         super().__init__(coordinator)
         self._sensor_key = key
-        self._attr_name = f"{name}"
+        self._attr_name = name
         self._attr_native_unit_of_measurement = unit
+        self._attr_device_class = device_class
         self._attr_unique_id = f"{serial}_{key.lower()}"
         self._attr_device_info = device_info
-        self._attr_state_class = SensorStateClass.MEASUREMENT
-        self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def native_value(self):
-        return self.coordinator.data.get(self._sensor_key)
+        return (self.coordinator.data or {}).get(self._sensor_key)
 
 
 class KsemVersionSensor(SensorEntity):
@@ -231,6 +192,7 @@ class KsemVersionSensor(SensorEntity):
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:tag-outline"
+    _attr_should_poll = False
 
     def __init__(self, version: str, serial):
         self._version = version
@@ -258,14 +220,14 @@ class KsemWallboxSensor(CoordinatorEntity, SensorEntity):
     value are exposed as attributes.
     """
 
-    def __init__(self, coordinator, uuid, name, model, serial, version):
+    _attr_has_entity_name = True
+    _attr_name = "State"
+
+    def __init__(self, coordinator, uuid, device_info):
         super().__init__(coordinator)
-        self._attr_name = name
         self._attr_unique_id = f"{uuid}_state"
+        self._attr_device_info = device_info
         self._uuid = uuid
-        self._model = model
-        self._serial = serial
-        self._version = version
 
     def _current_evse(self) -> dict | None:
         """Find this wallbox in the coordinator data (by uuid, else first)."""
@@ -296,69 +258,52 @@ class KsemWallboxSensor(CoordinatorEntity, SensorEntity):
         """Entity is available if coordinator is OK and we found the wallbox."""
         return super().available and self._current_evse() is not None
 
-    @property
-    def device_info(self) -> DeviceInfo:
-        return {
-            "identifiers": {(DOMAIN, f"wallbox-{self._uuid}")},
-            "name": f"Wallbox {self._uuid[:6]}",
-            "model": self._model,
-            "serial_number": self._serial,
-            "sw_version": self._version,
-            "manufacturer": "Kostal",
-        }
-
 
 class KsemObisModbusSensor(CoordinatorEntity, SensorEntity):
+    _attr_has_entity_name = True
+
     def __init__(self, coordinator, address, spec, device_info):
         super().__init__(coordinator)
         self._address = address
-        self._key = spec["name"]
         self._mapping = spec.get("map")
-        self._attr_name = f"{spec['name']}"
-        self._attr_native_unit_of_measurement = spec["unit"]
-        # ENUM-Erkennung
-        if spec.get("device_class") == "enum":
+        self._attr_name = spec["name"]
+        self._attr_device_info = device_info
+        ident = next(iter(device_info["identifiers"]))[1]
+        self._attr_unique_id = f"{ident}_obis_{address}"
+
+        device_class = spec.get("device_class")
+        if device_class == "enum":
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = list(self._mapping.values()) if self._mapping else []
             self._attr_native_unit_of_measurement = None
             self._attr_state_class = None
+            return
+
+        self._attr_device_class = (
+            SensorDeviceClass(device_class) if device_class else None
+        )
+        self._attr_native_unit_of_measurement = spec.get("unit")
+        if spec.get("unit") in TOTAL_UNITS:
+            self._attr_state_class = SensorStateClass.TOTAL_INCREASING
+        elif device_class or spec.get("unit"):
+            self._attr_state_class = SensorStateClass.MEASUREMENT
         else:
-            self._attr_device_class = spec.get("device_class")
-            if spec.get("device_class") == "energy" or spec.get("unit") in (
-                "Wh",
-                "kWh",
-                "VAh",
-                "varh",
-            ):
-                self._attr_state_class = SensorStateClass.TOTAL_INCREASING
-            elif spec.get("device_class") in (
-                "power",
-                "voltage",
-                "current",
-                "battery",
-                "temperature",
-                "frequency",
-            ):
-                self._attr_state_class = SensorStateClass.MEASUREMENT
-            else:
-                self._attr_state_class = None
-        ident = next(iter(device_info["identifiers"]))[1]
-        self._attr_unique_id = f"{ident}_obis_{address}"
-        self._attr_device_info = device_info
+            # Codes without a unit (charge mode, curtailment flag): no statistics
+            self._attr_state_class = None
 
     @property
     def native_value(self):
-        val = self.coordinator.data.get(self._key)
-        if self._mapping:
-            if val is None:
-                return None
-            mapped = self._mapping.get(int(val))
-            if mapped is None:
-                _LOGGER.warning(
-                    "%s: unmapped code %s (address %s)", self._key, val, self._address
-                )
-                # Return None (HA shows "unknown") instead of an undeclared
-                # enum option, which HA would reject and freeze the sensor.
-                return None
-            return mapped
-        return val
+        val = (self.coordinator.data or {}).get(self._address)
+        if not self._mapping:
+            return val
+        if val is None:
+            return None
+        mapped = self._mapping.get(int(val))
+        if mapped is None:
+            _LOGGER.warning(
+                "%s: unmapped code %s (address %s)", self.name, val, self._address
+            )
+            # Return None (HA shows "unknown") instead of an undeclared
+            # enum option, which HA would reject and freeze the sensor.
+            return None
+        return mapped

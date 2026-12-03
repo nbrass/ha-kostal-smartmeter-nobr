@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kostal Smart Energy Meter",
+        "data": {
+          "host": "Host",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname des KSEM, z. B. 192.168.1.60",
+          "password": "Passwort der KSEM-Weboberfläche (Benutzer admin)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "invalid_auth": "Ungültige Anmeldedaten",
+      "unknown": "Unerwarteter Fehler"
+    },
+    "abort": {
+      "already_configured": "Gerät ist bereits eingerichtet"
+    }
+  },
+  "exceptions": {
+    "charge_mode_unknown": {
+      "message": "Der aktuelle Lademodus ist noch nicht bekannt (keine Daten vom KSEM-WebSocket). Der Wert wurde nicht gesendet, damit der Lademodus nicht überschrieben wird. Bitte gleich noch einmal versuchen."
+    }
+  }
+}
