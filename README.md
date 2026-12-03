@@ -34,9 +34,30 @@ then download **Kostal Smartmeter NoBr** and restart Home Assistant.
 
 ### ⚙️ Setup
 
-*Settings → Devices & services → Add integration → Kostal Smartmeter NoBr*,
-then enter the KSEM's IP address and the password of its web interface
-(user `admin`). Modbus TCP must be enabled on the KSEM (port 502, unit 1).
+A KSEM in the local network is usually found on its own (Zeroconf, it
+announces itself as an EEBus/SHIP device): *Settings → Devices & services*
+then shows it as discovered, and only the password is asked for.
+Otherwise: *Add integration → Kostal Smartmeter NoBr*.
+
+| Parameter | Description |
+|---|---|
+| Host | IP address or host name of the KSEM, e.g. `192.168.1.60` |
+| Password | Password of the KSEM web interface (user `admin`) |
+
+Modbus TCP must be enabled on the KSEM (port 502, unit 1).
+
+- **IP address changed:** a discovered KSEM is followed automatically.
+  Otherwise use *⋮ → Reconfigure* on the integration.
+- **Password changed:** Home Assistant asks for the new one (*Repairs* /
+  the integration shows "Reauthentication required").
+
+### 🗑️ Removal
+
+*Settings → Devices & services → Kostal Smartmeter NoBr → ⋮ → Delete*.
+This removes the devices and entities; their history stays in the database
+until it is purged. If installed via HACS, also remove the repository there,
+otherwise delete `custom_components/ksemnobr/`, then restart Home Assistant.
+A wallbox the KSEM no longer lists can be deleted on its device page.
 
 ---
 
@@ -44,7 +65,17 @@ then enter the KSEM's IP address and the password of its web interface
 
 Devices: **Smartmeter** and, if the KSEM knows a wallbox, **Wallbox**
 (named after its label in the KSEM). Entity IDs below are those of a new
-installation with the default device names.
+installation with the default device names. Entity names are translated
+(English, German); entity IDs are always derived from the English names.
+
+Data is polled: Modbus every 10 s, REST every 30 s. The charge mode and its
+quotas are pushed by the KSEM over a WebSocket.
+
+Values most users don't need are created **disabled**; enable them on the
+device page: per-phase values of the meter, reactive and apparent power and
+energy, power factor, frequency, CPU/memory of the KSEM, the Modbus charge
+mode code, the inverter control value sum and the REST per-phase charging
+power.
 
 | Entity | Source | Notes |
 |---|---|---|
@@ -73,6 +104,19 @@ guess.
 - *Pause charging* is detected by `Paused` in the raw wallbox state.
 
 Reports with real values are welcome.
+
+### Diagnostics
+
+*Device page → ⋮ → Download diagnostics* gives everything the KSEM delivered
+(REST, Modbus, charge mode). Password, host, serial numbers, MAC address and
+wallbox UUIDs are removed.
+
+### Known limitations
+
+- Only the first wallbox the KSEM lists gets entities.
+- Discovery uses the KSEM's SHIP announcement (`_ship._tcp`, model
+  `KSEM*`); the number in it is taken as the serial. Seen on a KSEM G2.
+- The charge mode is unknown after a restart until the KSEM sends it.
 
 ---
 

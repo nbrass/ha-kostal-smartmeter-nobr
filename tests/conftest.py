@@ -8,7 +8,7 @@ import pathlib
 from collections.abc import AsyncGenerator, Generator
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, PropertyMock, patch
 
 import pytest
 from aiohttp import WSMsgType
@@ -46,6 +46,23 @@ ALL_PLATFORMS = [Platform.SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SWI
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Allow loading custom integrations in every test."""
     yield
+
+
+@pytest.fixture(autouse=True)
+def _enable_all_entities(request: pytest.FixtureRequest) -> Generator[None]:
+    """Create every entity enabled, as core's ``entity_registry_enabled_by_default``.
+
+    Tests of the defaults themselves use the marker ``default_entities``.
+    """
+    if request.node.get_closest_marker("default_entities"):
+        yield
+        return
+    with patch(
+        "homeassistant.helpers.entity.Entity.entity_registry_enabled_default",
+        new_callable=PropertyMock,
+        return_value=True,
+    ):
+        yield
 
 
 @pytest.fixture

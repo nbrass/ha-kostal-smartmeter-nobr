@@ -5,7 +5,6 @@ from typing import Any
 import aiohttp
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DOMAIN
 from .helper import bearer_header
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,6 +50,10 @@ class KsemClient:
         self.host = host.strip().rstrip("/")
         self.password = password
         self.token: Tokens | None = None
+        # Last charge mode message of the WebSocket (select.py); the KSEM only
+        # accepts the complete charge mode payload, so unchanged values come
+        # from here.
+        self.last_chargemode: dict[str, Any] = {}
         _LOGGER.debug("KsemClient initialisiert für Host %s", self.host)
 
     async def _auth(self, session) -> None:
@@ -152,8 +155,7 @@ class KsemClient:
         mode: str | None = None,
         mincharginpowerquota: int | None = None,
         minpvpowerquota: int | None = None,
-        entry_id=None,
-    ):
+    ) -> None:
         """Write the charge mode; values not given are kept from the last state.
 
         The last state comes from the charge mode WebSocket (select.py). The
@@ -161,8 +163,7 @@ class KsemClient:
         replaced by a default: the old default "lock" stopped charging when
         only a quota was changed.
         """
-        data = self.hass.data.get(DOMAIN, {}).get(entry_id, {})
-        cache = data.get("last_chargemode") or {}
+        cache = self.last_chargemode
 
         mode = mode or cache.get("mode")
         if not mode:
@@ -186,8 +187,7 @@ class KsemClient:
         await self._put("/api/e-mobility/config/chargemode", json=payload)
 
         # Keep the cache in step until the WebSocket echoes the change
-        if entry_id in self.hass.data.get(DOMAIN, {}):
-            data["last_chargemode"] = {**cache, **payload}
+        self.last_chargemode = {**cache, **payload}
 
     async def get_phase_switching(self):
         return await self._get("/api/e-mobility/config/phaseswitching")

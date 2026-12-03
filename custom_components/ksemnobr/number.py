@@ -1,54 +1,62 @@
-import logging
+"""Quotas of the Solar Plus charge mode."""
+
+from __future__ import annotations
+
+from typing import Any
 
 from homeassistant.components.number import NumberEntity
 from homeassistant.const import PERCENTAGE
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import ChargeModeUnknown
-from .const import DOMAIN
+from .api import KsemClient
+from .coordinator import KsemConfigEntry, KsemWallboxCoordinator
+from .entity import KsemWallboxEntity, ksem_command
 from .helper import first_evse_from_coordinator, setup_wallbox_entities
 
-_LOGGER = logging.getLogger(__name__)
+# Writes go to one device: one at a time
+PARALLEL_UPDATES = 1
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
-    data = hass.data[DOMAIN][entry.entry_id]
-    client = data["client"]
-    coordinator = data["wallbox_coordinator"]
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: KsemConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the quota numbers."""
+    data = entry.runtime_data
 
-    def _entities(_wb, device_info):
-        last = data.get("last_chargemode") or {}
+    def _entities(_wb: dict, device_info: DeviceInfo) -> list[KsemQuotaNumber]:
+        last = data.client.last_chargemode
         min_pv = KsemQuotaNumber(
-            coordinator,
-            client,
+            data.wallbox,
+            data.client,
             device_info,
-            entry.entry_id,
+            f"{entry.entry_id}_ksem_minpvpowerquota",
             key="minpvpowerquota",
-            name="Min PV power",
-            unique_suffix="ksem_minpvpowerquota",
+            translation_key="min_pv_power",
             step=10,
             initial=last.get("minpvpowerquota"),
         )
         min_charge = KsemQuotaNumber(
-            coordinator,
-            client,
+            data.wallbox,
+            data.client,
             device_info,
-            entry.entry_id,
+            f"{entry.entry_id}_ksem_mincharginpowerquota",
             key="mincharginpowerquota",
-            name="Min charging power",
-            unique_suffix="ksem_mincharginpowerquota",
+            translation_key="min_charging_power",
             step=25,
             initial=last.get("mincharginpowerquota"),
         )
         # select.py pushes WebSocket updates into these
-        data["quota_entities"] = {"minpv": min_pv, "mincharge": min_charge}
+        data.quota_entities.update({"minpv": min_pv, "mincharge": min_charge})
         return [min_pv, min_charge]
 
-    setup_wallbox_entities(hass, entry, _entities, async_add_entities)
+    setup_wallbox_entities(entry, _entities, async_add_entities)
 
 
-class KsemQuotaNumber(CoordinatorEntity, NumberEntity):
+class KsemQuotaNumber(KsemWallboxEntity, NumberEntity):
     """Quota of the hybrid charge mode in percent.
 
     The value comes from the charge mode WebSocket (see select.py); the
@@ -56,31 +64,26 @@ class KsemQuotaNumber(CoordinatorEntity, NumberEntity):
     the value is unknown instead of a misleading 0.
     """
 
-    _attr_has_entity_name = True
     _attr_native_min_value = 0
     _attr_native_max_value = 100
     _attr_native_unit_of_measurement = PERCENTAGE
 
     def __init__(
         self,
-        coordinator,
-        client,
-        device_info,
-        entry_id,
+        coordinator: KsemWallboxCoordinator,
+        client: KsemClient,
+        device_info: DeviceInfo,
+        unique_id: str,
         *,
-        key,
-        name,
-        unique_suffix,
-        step,
-        initial,
-    ):
-        super().__init__(coordinator)
+        key: str,
+        translation_key: str,
+        step: int,
+        initial: Any,
+    ) -> None:
+        super().__init__(coordinator, device_info, unique_id)
         self._client = client
-        self._entry_id = entry_id
         self._key = key
-        self._attr_name = name
-        self._attr_unique_id = f"{entry_id}_{unique_suffix}"
-        self._attr_device_info = device_info
+        self._attr_translation_key = translation_key
         self._attr_native_step = step
         self._value = int(initial) if initial is not None else None
 
@@ -92,23 +95,17 @@ class KsemQuotaNumber(CoordinatorEntity, NumberEntity):
         return bool(wb and wb.get("available", True))
 
     @property
-    def native_value(self):
+    def native_value(self) -> int | None:
         return self._value
 
-    async def async_set_native_value(self, value: float):
-        try:
-            await self._client.set_charge_mode(
-                entry_id=self._entry_id, **{self._key: int(value)}
-            )
-        except ChargeModeUnknown as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="charge_mode_unknown",
-            ) from err
+    @ksem_command
+    async def async_set_native_value(self, value: float) -> None:
+        # Refused with ChargeModeUnknown while the charge mode is not known
+        await self._client.set_charge_mode(**{self._key: int(value)})
         self._value = int(value)
         self.async_write_ha_state()
 
-    def update_value(self, value) -> None:
+    def update_value(self, value: Any) -> None:
         self._value = int(value)
         if self.hass:  # WebSocket may deliver before the entity is added
             self.async_write_ha_state()

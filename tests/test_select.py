@@ -31,7 +31,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 )
 from syrupy.assertion import SnapshotAssertion
 
-from .conftest import DOMAIN, HOST, FakeSession, ws_settle
+from .conftest import HOST, FakeSession, ws_settle
 
 CHARGE_MODE = "select.wallbox_charge_mode"
 PHASES = "select.wallbox_phase_switching"
@@ -100,7 +100,7 @@ async def test_charge_mode_from_websocket(
         await ws_settle(hass)
         assert hass.states.get(CHARGE_MODE).state == option
 
-    cache = hass.data[DOMAIN][init_integration.entry_id]["last_chargemode"]
+    cache = init_integration.runtime_data.client.last_chargemode
     assert cache == {"mode": "hybrid"}
 
 
@@ -149,12 +149,12 @@ async def test_websocket_reconnects(
     await ws_settle(hass)
     await ws_settle(hass)
     assert len(mock_websocket.calls) == 6
-    assert caplog.text.count("Lademodus-WebSocket fehlgeschlagen") == 2
+    assert caplog.text.count("Charge mode WebSocket failed") == 2
     warnings = [
-        r for r in caplog.records if "Lademodus-WebSocket fehlgeschlagen" in r.message
+        r for r in caplog.records if "Charge mode WebSocket failed" in r.message
     ]
     assert [r.levelname for r in warnings] == ["WARNING", "DEBUG"]
-    assert "Lademodus-WebSocket wieder verbunden" in caplog.text
+    assert "Charge mode WebSocket connected again" in caplog.text
     # The last known mode stays while reconnecting
     assert hass.states.get(CHARGE_MODE).state == "Solar Pure Mode"
 
@@ -163,7 +163,7 @@ async def test_websocket_waits_for_token(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_websocket: FakeSession
 ) -> None:
     await ws_settle(hass)
-    client = hass.data[DOMAIN][init_integration.entry_id]["client"]
+    client = init_integration.runtime_data.client
     token, client.token = client.token, None
     mock_websocket.ws.push(None)
     await ws_settle(hass)

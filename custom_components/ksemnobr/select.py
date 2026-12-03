@@ -1,18 +1,31 @@
+"""Charge mode and phase switching of the wallbox."""
+
+from __future__ import annotations
+
 import asyncio
 import json
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any
 
 import homeassistant.util.dt as dt_util
 from aiohttp import WSMsgType
 from homeassistant.components.select import SelectEntity
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .api import KsemClient
 from .const import DOMAIN
-from .helper import first_evse_from_coordinator, setup_wallbox_entities
+from .coordinator import KsemConfigEntry, KsemData, KsemWallboxCoordinator
+from .entity import KsemWallboxEntity, ksem_command
+from .helper import setup_wallbox_entities
 
 _LOGGER = logging.getLogger(__name__)
+
+# Writes go to one device: one at a time
+PARALLEL_UPDATES = 1
 
 # The KSEM can take up to 3 minutes to actually execute a phase switch.
 # Until then we keep showing the just-selected target value optimistically,
@@ -36,111 +49,102 @@ PHASE_MAP = {0: "3 Phases", 1: "1 Phase", 2: "Automatic"}
 REVERSE_PHASE_MAP = {v: k for k, v in PHASE_MAP.items()}
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
-    data = hass.data[DOMAIN][entry.entry_id]
-    client = data["client"]
-    coordinator = data["wallbox_coordinator"]
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: KsemConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the selects."""
+    data = entry.runtime_data
 
-    def _entities(_wb, device_info):
+    def _entities(_wb: dict, device_info: DeviceInfo) -> list[SelectEntity]:
         return [
-            KsemChargeModeSelect(entry.entry_id, client, coordinator, device_info),
-            KsemPhaseSwitchSelect(entry.entry_id, client, coordinator, device_info),
+            KsemChargeModeSelect(entry.entry_id, data, device_info),
+            KsemPhaseSwitchSelect(
+                entry.entry_id, data.client, data.wallbox, device_info
+            ),
         ]
 
-    setup_wallbox_entities(hass, entry, _entities, async_add_entities)
+    setup_wallbox_entities(entry, _entities, async_add_entities)
 
 
-class KsemPhaseSwitchSelect(CoordinatorEntity, SelectEntity):
-    """Phase Switching (only one wallbox)."""
+class KsemPhaseSwitchSelect(KsemWallboxEntity, SelectEntity):
+    """Phase switching (only one wallbox)."""
 
-    _attr_has_entity_name = True
-    _attr_name = "Phase switching"
+    _attr_translation_key = "phase_switching"
 
-    def __init__(self, entry_id, client, coordinator, device_info):
-        super().__init__(coordinator)
+    def __init__(
+        self,
+        entry_id: str,
+        client: KsemClient,
+        coordinator: KsemWallboxCoordinator,
+        device_info: DeviceInfo,
+    ) -> None:
+        super().__init__(coordinator, device_info, f"{entry_id}_ksem_phase_switch")
         self._attr_options = list(PHASE_MAP.values())
         self._client = client
-        self._attr_unique_id = f"{entry_id}_ksem_phase_switch"
-        self._attr_device_info = device_info
-        self._pending_value: int | None = None
-        self._pending_since = None
-
-    @property
-    def available(self) -> bool:
-        return (
-            super().available
-            and first_evse_from_coordinator(self.coordinator) is not None
-        )
+        # Target value and when it was selected, until the KSEM confirms it
+        self._pending: tuple[int, datetime] | None = None
 
     @property
     def current_option(self) -> str | None:
         # None = could not be read; showing "3 Phases" then would be a guess
         val = (self.coordinator.data or {}).get("phase_usage_state")
 
-        if self._pending_value is not None:
-            if val == self._pending_value:
+        if self._pending is not None:
+            target, since = self._pending
+            if val == target:
                 # KSEM has picked up the switch -> drop the optimistic value
-                self._pending_value = None
-                self._pending_since = None
-            elif dt_util.utcnow() - self._pending_since < PHASE_SWITCH_PENDING_TIMEOUT:
+                self._pending = None
+            elif dt_util.utcnow() - since < PHASE_SWITCH_PENDING_TIMEOUT:
                 # Switch may still be in progress (up to 3 min) -> keep showing
                 # the target value instead of the still-stale coordinator value
-                return PHASE_MAP.get(self._pending_value)
+                return PHASE_MAP.get(target)
             else:
                 _LOGGER.warning(
                     "Phase switch to %s not confirmed after %s, showing actual value",
-                    PHASE_MAP.get(self._pending_value),
+                    PHASE_MAP.get(target),
                     PHASE_SWITCH_PENDING_TIMEOUT,
                 )
-                self._pending_value = None
-                self._pending_since = None
+                self._pending = None
 
         return PHASE_MAP.get(val)
 
-    async def async_select_option(self, option: str):
+    @ksem_command
+    async def async_select_option(self, option: str) -> None:
         new_value = REVERSE_PHASE_MAP[option]
         await self._client.set_phase_switching(new_value)
 
-        self._pending_value = new_value
-        self._pending_since = dt_util.utcnow()
+        self._pending = (new_value, dt_util.utcnow())
         self.async_write_ha_state()
 
 
-class KsemChargeModeSelect(CoordinatorEntity, SelectEntity):
-    """Lademodus-Auswahl per WebSocket-Backfeed (nur eine WB).
+class KsemChargeModeSelect(KsemWallboxEntity, SelectEntity):
+    """Charge mode (only one wallbox), pushed by the KSEM over a WebSocket.
 
     The mode itself comes from the WebSocket; the coordinator only drives
     availability.
     """
 
-    _attr_has_entity_name = True
-    _attr_name = "Charge mode"
+    _attr_translation_key = "charge_mode"
 
-    def __init__(self, entry_id, client, coordinator, device_info):
-        super().__init__(coordinator)
+    def __init__(self, entry_id: str, data: KsemData, device_info: DeviceInfo) -> None:
+        super().__init__(data.wallbox, device_info, f"{entry_id}_ksem_charge_mode")
         self._attr_options = list(MODE_MAP.values())
-        self._entry_id = entry_id
-        self._client = client
-        self._attr_unique_id = f"{entry_id}_ksem_charge_mode"
-        self._attr_device_info = device_info
+        self._data = data
+        self._client = data.client
         self._api_mode: str | None = None
         self._ws_task: asyncio.Task | None = None
 
     @property
-    def available(self) -> bool:
-        return (
-            super().available
-            and first_evse_from_coordinator(self.coordinator) is not None
-        )
-
-    @property
     def current_option(self) -> str | None:
-        return MODE_MAP.get(self._api_mode)
+        return MODE_MAP.get(self._api_mode) if self._api_mode else None
 
-    async def async_select_option(self, option: str):
+    @ksem_command
+    async def async_select_option(self, option: str) -> None:
         mode = REVERSE_MODE_MAP[option]
         # With a mode given, set_charge_mode() can't raise ChargeModeUnknown
-        await self._client.set_charge_mode(mode=mode, entry_id=self._entry_id)
+        await self._client.set_charge_mode(mode=mode)
         self._api_mode = mode
         self.async_write_ha_state()
 
@@ -160,32 +164,29 @@ class KsemChargeModeSelect(CoordinatorEntity, SelectEntity):
         self._ws_task = None
         await super().async_will_remove_from_hass()
 
-    def _handle_ws_message(self, data) -> None:
+    def _handle_ws_message(self, data: Any) -> None:
         if not isinstance(data, dict):
             return
         if not (data.get("topic") or "").endswith("chargemode"):
             return
 
         msg_data = data.get("msg") or {}
-        entry_data = self.hass.data[DOMAIN].get(self._entry_id)
-        if entry_data is None:  # entry is being unloaded
-            return
         # Cache first: set_charge_mode() relies on it for unchanged values
-        entry_data["last_chargemode"] = msg_data
+        self._client.last_chargemode = msg_data
 
         mode = msg_data.get("mode")
         if mode and mode != self._api_mode:
-            _LOGGER.debug("WebSocket Update: mode=%s", mode)
+            _LOGGER.debug("Charge mode from WebSocket: %s", mode)
             self._api_mode = mode
             self.async_write_ha_state()
 
-        quotas = entry_data.get("quota_entities", {})
+        quotas = self._data.quota_entities
         if "minpv" in quotas and "minpvpowerquota" in msg_data:
             quotas["minpv"].update_value(msg_data["minpvpowerquota"])
         if "mincharge" in quotas and "mincharginpowerquota" in msg_data:
             quotas["mincharge"].update_value(msg_data["mincharginpowerquota"])
 
-    async def _listen_websocket(self):
+    async def _listen_websocket(self) -> None:
         url = (
             f"ws://{self._client.host}"
             "/api/data-transfer/ws/json/json/local/config/e-mobility/chargemode"
@@ -197,7 +198,7 @@ class KsemChargeModeSelect(CoordinatorEntity, SelectEntity):
             # The coordinators renew the token every 30 s when it expires
             token = getattr(self._client.token, "access_token", None)
             if not token:
-                _LOGGER.debug("Kein Token für WebSocket verfügbar, neuer Versuch")
+                _LOGGER.debug("No token for the charge mode WebSocket yet, retrying")
                 await asyncio.sleep(WS_RECONNECT_DELAY)
                 continue
 
@@ -209,9 +210,9 @@ class KsemChargeModeSelect(CoordinatorEntity, SelectEntity):
                 ) as ws:
                     await ws.send_str(f"Bearer {token}")
                     if failures:
-                        _LOGGER.info("Lademodus-WebSocket wieder verbunden")
+                        _LOGGER.info("Charge mode WebSocket connected again")
                     failures = 0
-                    _LOGGER.debug("WebSocket verbunden für Lademodus")
+                    _LOGGER.debug("Charge mode WebSocket connected")
 
                     async for msg in ws:
                         if msg.type == WSMsgType.TEXT:
@@ -222,18 +223,19 @@ class KsemChargeModeSelect(CoordinatorEntity, SelectEntity):
                                 continue
                             self._handle_ws_message(data)
                         elif msg.type == WSMsgType.ERROR:
-                            _LOGGER.debug("WebSocket-Fehler: %s", msg)
+                            _LOGGER.debug("Charge mode WebSocket error: %s", msg)
                             break
             except Exception as err:  # noqa: BLE001  (CancelledError passes)
                 failures += 1
                 _LOGGER.log(
                     logging.WARNING if failures == 1 else logging.DEBUG,
-                    "Lademodus-WebSocket fehlgeschlagen (Modus bleibt beim letzten "
-                    "Wert, bis die Verbindung wieder steht): %s",
+                    "Charge mode WebSocket failed (the mode keeps its last value "
+                    "until the connection is back): %s",
                     err,
                 )
 
             _LOGGER.debug(
-                "WebSocket getrennt, Neuverbindung in %s s", WS_RECONNECT_DELAY
+                "Charge mode WebSocket closed, reconnecting in %s s",
+                WS_RECONNECT_DELAY,
             )
             await asyncio.sleep(WS_RECONNECT_DELAY)

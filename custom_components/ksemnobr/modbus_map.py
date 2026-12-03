@@ -1,3 +1,12 @@
+"""Modbus registers of the KSEM, by address.
+
+``name`` is the English entity name; the translation key is derived from it
+(see ``sensor.modbus_translation``), so a new name needs an entry in
+``strings.json`` and the translations. ``enabled_default: False`` marks
+values most users don't need (per phase, reactive/apparent, power factor,
+frequency): they are created disabled and can be enabled in the UI.
+"""
+
 SENSOR_DEFINITIONS = {
     0: {
         "name": "Active power import",
@@ -27,6 +36,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "reactive_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     6: {
         "name": "Reactive power export",
@@ -36,6 +46,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "reactive_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     16: {
         "name": "Apparent power import",
@@ -45,6 +56,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "apparent_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     18: {
         "name": "Apparent power export",
@@ -54,6 +66,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "apparent_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     24: {
         "name": "Power factor",
@@ -63,6 +76,7 @@ SENSOR_DEFINITIONS = {
         "type": "int32",
         "device_class": "power_factor",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     26: {
         "name": "Supply frequency",
@@ -72,6 +86,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "frequency",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     40: {
         "name": "Active power import L1",
@@ -81,6 +96,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     42: {
         "name": "Active power export L1",
@@ -90,6 +106,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     44: {
         "name": "Reactive power import L1",
@@ -99,6 +116,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "reactive_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     46: {
         "name": "Reactive power export L1",
@@ -108,6 +126,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "reactive_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     56: {
         "name": "Apparent power import L1",
@@ -117,6 +136,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "apparent_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     58: {
         "name": "Apparent power export L1",
@@ -126,6 +146,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "apparent_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     60: {
         "name": "Current L1",
@@ -136,6 +157,7 @@ SENSOR_DEFINITIONS = {
         "device_class": "current",
         "state_class": "measurement",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     62: {
         "name": "Voltage L1",
@@ -146,6 +168,7 @@ SENSOR_DEFINITIONS = {
         "device_class": "voltage",
         "state_class": "measurement",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     64: {
         "name": "Power factor L1",
@@ -155,6 +178,7 @@ SENSOR_DEFINITIONS = {
         "type": "int32",
         "device_class": "power_factor",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     80: {
         "name": "Active power import L2",
@@ -164,6 +188,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     82: {
         "name": "Active power export L2",
@@ -173,6 +198,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     84: {
         "name": "Reactive power import L2",
@@ -182,6 +208,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "reactive_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     86: {
         "name": "Reactive power export L2",
@@ -191,6 +218,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "reactive_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     96: {
         "name": "Apparent power import L2",
@@ -200,6 +228,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "apparent_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     98: {
         "name": "Apparent power export L2",
@@ -209,6 +238,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "apparent_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     100: {
         "name": "Current L2",
@@ -219,6 +249,7 @@ SENSOR_DEFINITIONS = {
         "device_class": "current",
         "state_class": "measurement",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     102: {
         "name": "Voltage L2",
@@ -229,6 +260,7 @@ SENSOR_DEFINITIONS = {
         "device_class": "voltage",
         "state_class": "measurement",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     104: {
         "name": "Power factor L2",
@@ -238,6 +270,7 @@ SENSOR_DEFINITIONS = {
         "type": "int32",
         "device_class": "power_factor",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     120: {
         "name": "Active power import L3",
@@ -247,6 +280,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     122: {
         "name": "Active power export L3",
@@ -256,6 +290,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     124: {
         "name": "Reactive power import L3",
@@ -265,6 +300,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "reactive_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     126: {
         "name": "Reactive power export L3",
@@ -274,6 +310,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "reactive_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     136: {
         "name": "Apparent power import L3",
@@ -283,6 +320,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "apparent_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     138: {
         "name": "Apparent power export L3",
@@ -292,6 +330,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "apparent_power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     140: {
         "name": "Current L3",
@@ -302,6 +341,7 @@ SENSOR_DEFINITIONS = {
         "device_class": "current",
         "state_class": "measurement",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     142: {
         "name": "Voltage L3",
@@ -312,6 +352,7 @@ SENSOR_DEFINITIONS = {
         "device_class": "voltage",
         "state_class": "measurement",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     144: {
         "name": "Power factor L3",
@@ -321,6 +362,7 @@ SENSOR_DEFINITIONS = {
         "type": "int32",
         "device_class": "power_factor",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     146: {
         "name": "Minimum active power import",
@@ -330,6 +372,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint32",
         "device_class": "power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     512: {
         "name": "Active energy import",
@@ -359,6 +402,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "reactive_energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     524: {
         "name": "Reactive energy export",
@@ -368,6 +412,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "reactive_energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     544: {
         "name": "Apparent energy import",
@@ -376,6 +421,7 @@ SENSOR_DEFINITIONS = {
         "scale": 0.1,
         "type": "uint64",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     548: {
         "name": "Apparent energy export",
@@ -384,6 +430,7 @@ SENSOR_DEFINITIONS = {
         "scale": 0.1,
         "type": "uint64",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     592: {
         "name": "Active energy import L1",
@@ -393,6 +440,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     596: {
         "name": "Active energy export L1",
@@ -402,6 +450,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     600: {
         "name": "Reactive energy import L1",
@@ -411,6 +460,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "reactive_energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     604: {
         "name": "Reactive energy export L1",
@@ -420,6 +470,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "reactive_energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     624: {
         "name": "Apparent energy import L1",
@@ -428,6 +479,7 @@ SENSOR_DEFINITIONS = {
         "scale": 0.1,
         "type": "uint64",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     628: {
         "name": "Apparent energy export L1",
@@ -436,6 +488,7 @@ SENSOR_DEFINITIONS = {
         "scale": 0.1,
         "type": "uint64",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     672: {
         "name": "Active energy import L2",
@@ -445,6 +498,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     676: {
         "name": "Active energy export L2",
@@ -454,6 +508,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     680: {
         "name": "Reactive energy import L2",
@@ -463,6 +518,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "reactive_energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     684: {
         "name": "Reactive energy export L2",
@@ -472,6 +528,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "reactive_energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     704: {
         "name": "Apparent energy import L2",
@@ -480,6 +537,7 @@ SENSOR_DEFINITIONS = {
         "scale": 0.1,
         "type": "uint64",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     708: {
         "name": "Apparent energy export L2",
@@ -488,6 +546,7 @@ SENSOR_DEFINITIONS = {
         "scale": 0.1,
         "type": "uint64",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     752: {
         "name": "Active energy import L3",
@@ -497,6 +556,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     756: {
         "name": "Active energy export L3",
@@ -506,6 +566,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     760: {
         "name": "Reactive energy import L3",
@@ -515,6 +576,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "reactive_energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     764: {
         "name": "Reactive energy export L3",
@@ -524,6 +586,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint64",
         "device_class": "reactive_energy",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     784: {
         "name": "Apparent energy import L3",
@@ -532,6 +595,7 @@ SENSOR_DEFINITIONS = {
         "scale": 0.1,
         "type": "uint64",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     788: {
         "name": "Apparent energy export L3",
@@ -540,6 +604,7 @@ SENSOR_DEFINITIONS = {
         "scale": 0.1,
         "type": "uint64",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     49200: {
         "name": "EVSE status",
@@ -711,6 +776,7 @@ SENSOR_DEFINITIONS = {
         "type": "uint16",
         "unit": None,
         "device": "smartmeter",
+        "enabled_default": False,
     },
     40996: {
         "name": "Sum wallbox charge power total",
@@ -746,6 +812,7 @@ SENSOR_DEFINITIONS = {
         "unit": "W",
         "device_class": "power",
         "device": "smartmeter",
+        "enabled_default": False,
     },
     41012: {
         "name": "Curtailment active",

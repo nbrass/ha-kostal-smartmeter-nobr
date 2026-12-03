@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import aiohttp
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -19,6 +19,8 @@ from pytest_homeassistant_custom_component.common import (
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
+
+from custom_components.ksemnobr import async_remove_config_entry_device
 
 from .conftest import BASE, DOMAIN, SERIAL, UUID, mock_response, register_ksem
 
@@ -45,7 +47,6 @@ async def test_setup_and_unload(
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.NOT_LOADED
-    assert entry.entry_id not in hass.data[DOMAIN]
     mock_modbus.disconnect.assert_awaited_once()
 
 
@@ -104,7 +105,7 @@ async def test_details_do_not_overwrite_list(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """The details' own state/label must not replace those of the list."""
-    coordinator = hass.data[DOMAIN][init_integration.entry_id]["wallbox_coordinator"]
+    coordinator = init_integration.runtime_data.wallbox
     wb = coordinator.data["evse"][0]
     assert wb["state"] == "stateFinishedSubStateChargingEnabled"
     assert wb["label"] == "Wallbox"
@@ -147,6 +148,28 @@ async def test_wrong_password_fails_for_good(
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    _assert_reauth_started(hass, mock_config_entry)
+
+
+def _assert_reauth_started(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    flows = hass.config_entries.flow.async_progress()
+    assert [f["context"]["source"] for f in flows] == [SOURCE_REAUTH]
+    assert flows[0]["context"]["entry_id"] == entry.entry_id
+
+
+async def test_password_changed_while_running(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_ksem: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The KSEM rejects the token and the login: ask for the new password."""
+    mock_ksem.clear_requests()
+    mock_ksem.post(f"{BASE}/api/web-login/token", status=401)
+    mock_ksem.get(f"{BASE}/api/device-settings/deviceusage", status=401)
+    mock_ksem.get(f"{BASE}/api/e-mobility/evselist", status=401)
+    await _refresh(hass, freezer)
+    _assert_reauth_started(hass, init_integration)
 
 
 async def test_smartmeter_status_failure_retries(
@@ -229,7 +252,7 @@ async def test_details_skipped(
 ) -> None:
     """Offline/broken wallboxes are not asked for details."""
     assert _calls(mock_ksem, f"/api/evse-kostal/evse/{UUID}/details") == 0
-    coordinator = hass.data[DOMAIN][init_integration.entry_id]["wallbox_coordinator"]
+    coordinator = init_integration.runtime_data.wallbox
     wb = coordinator.data["evse"][0]
     assert wb["available"] is False
     assert wb["details"] is None
@@ -255,7 +278,7 @@ async def test_details_failure_marks_wallbox_unavailable(
     await hass.async_block_till_done()
 
     assert mock_config_entry.state is ConfigEntryState.LOADED
-    coordinator = hass.data[DOMAIN][mock_config_entry.entry_id]["wallbox_coordinator"]
+    coordinator = mock_config_entry.runtime_data.wallbox
     wb = coordinator.data["evse"][0]
     assert wb["available"] is False
     assert wb["details"] is None
@@ -408,3 +431,24 @@ async def test_modbus_down_at_setup(
     )
     assert hass.states.get("sensor.wallbox_evse_status").state == STATE_UNAVAILABLE
     assert hass.states.get("sensor.wallbox_state").state == "Finished"
+
+
+async def test_remove_device(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """Only a wallbox the KSEM no longer lists can be removed."""
+    entry = init_integration
+    meter = device_registry.async_get_device_by_identifier(
+        (DOMAIN, SERIAL), entry.entry_id
+    )
+    wallbox = device_registry.async_get_device_by_identifier(
+        (DOMAIN, f"wallbox-{UUID}"), entry.entry_id
+    )
+    old = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, "wallbox-gone")}
+    )
+    assert not await async_remove_config_entry_device(hass, entry, meter)
+    assert not await async_remove_config_entry_device(hass, entry, wallbox)
+    assert await async_remove_config_entry_device(hass, entry, old)

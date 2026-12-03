@@ -26,6 +26,21 @@ entities, their history and their entity IDs are kept.
   per-phase charging power, quotas before the first WebSocket message).
 - Routine log messages moved from info/warning to debug. A dropped charge mode
   WebSocket is reported once per outage instead of every 30 seconds.
+- Entity names are translated (English, German) via translation keys; icons
+  come from `icons.json`. Entity IDs are still derived from the English names.
+- **Values most users don't need are created disabled** (new installations
+  only; existing entities keep their state): per-phase values of the meter,
+  reactive/apparent power and energy, power factor, frequency, CPU/memory of
+  the KSEM, the Modbus charge mode code, the inverter control value sum and
+  the REST per-phase charging power.
+- **The "KSEMNOBR Version" sensor is removed** (also from existing
+  installations). The version is shown on the integration page.
+- A rejected password now asks for the new one (reauthentication) instead of
+  failing for good.
+- Minimum Home Assistant version 2025.2.
+- Code structure follows Home Assistant core: `coordinator.py`, `entity.py`,
+  `entry.runtime_data` instead of `hass.data`, `PARALLEL_UPDATES` on every
+  platform, a `quality_scale.yaml` with the state of each rule.
 
 ### Fixed
 
@@ -60,6 +75,8 @@ entities, their history and their entity IDs are kept.
   list.
 - The charge mode WebSocket uses a heartbeat, so a connection the KSEM drops
   silently is detected and re-established.
+- A failing switch, select or number action showed a raw network error; it
+  now shows a translated message ("The KSEM did not accept the command").
 - Config flow: the KSEM serial is used as unique ID, so the same meter can't
   be added twice (a changed IP address is updated instead). Spaces and a
   trailing slash in the host are removed. Error messages are translated (the
@@ -73,6 +90,11 @@ entities, their history and their entity IDs are kept.
   used in the energy dashboard.
 - English and German translations (`strings.json`, `translations/`).
 - `hacs.json`, so the repository can be added to HACS as a custom repository.
+- Discovery: a KSEM announcing itself via Zeroconf (`_ship._tcp`) is offered
+  for setup, and a configured KSEM's new IP address is taken over.
+- Reauthentication and reconfiguration (host, password) flows.
+- Diagnostics download without password, host, serials, MAC and UUIDs.
+- A wallbox the KSEM no longer lists can be deleted on its device page.
 - Test suite with a mocked KSEM (`tests/`, 99 % branch coverage, snapshot
   tests per platform) and a GitHub workflow running hassfest, the HACS
   validation, ruff and the tests (fails below 95 % coverage).

@@ -14,6 +14,7 @@ from homeassistant.const import ATTR_ENTITY_ID, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceInfo
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     snapshot_platform,
@@ -143,7 +144,7 @@ async def test_quota_keeps_mode(
     assert payload[other_key] == other_value
     assert hass.states.get(entity_id).state == "50"
     # The cache follows, so a second change keeps the first one
-    cache = hass.data[DOMAIN][init_integration.entry_id]["last_chargemode"]
+    cache = init_integration.runtime_data.client.last_chargemode
     assert cache[key] == 50
     assert cache["mode"] == "hybrid"
 
@@ -159,7 +160,7 @@ async def test_quota_initial_from_cache(
     real_setup = number_platform.async_setup_entry
 
     async def _setup(hass, entry, add):
-        hass.data[DOMAIN][entry.entry_id]["last_chargemode"] = {
+        entry.runtime_data.client.last_chargemode = {
             "mode": "pv",
             "minpvpowerquota": 70,
             "mincharginpowerquota": 75,
@@ -182,11 +183,10 @@ def test_update_before_added() -> None:
     number = KsemQuotaNumber(
         MagicMock(),
         MagicMock(),
-        None,
-        "entry",
+        DeviceInfo(identifiers={(DOMAIN, "x")}),
+        "x",
         key="minpvpowerquota",
-        name="Min PV power",
-        unique_suffix="x",
+        translation_key="min_pv_power",
         step=10,
         initial=None,
     )

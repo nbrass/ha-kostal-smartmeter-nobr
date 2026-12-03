@@ -1,57 +1,4 @@
 # serializer version: 1
-# name: test_all_sensors[sensor.ksemnobr_version-entry]
-  EntityRegistryEntrySnapshot({
-    'aliases': list([
-      None,
-    ]),
-    'area_id': None,
-    'capabilities': None,
-    'config_entry_id': <ANY>,
-    'config_subentry_id': <ANY>,
-    'device_class': None,
-    'device_id': <ANY>,
-    'disabled_by': None,
-    'domain': 'sensor',
-    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'sensor.ksemnobr_version',
-    'has_entity_name': False,
-    'hidden_by': None,
-    'icon': None,
-    'id': <ANY>,
-    'labels': set({
-    }),
-    'name': None,
-    'object_id_base': 'KSEMNOBR Version',
-    'options': dict({
-    }),
-    'original_device_class': None,
-    'original_icon': 'mdi:tag-outline',
-    'original_name': 'KSEMNOBR Version',
-    'platform': 'ksemnobr',
-    'previous_unique_id': None,
-    'suggested_object_id': None,
-    'supported_features': 0,
-    'translation_key': None,
-    'unique_id': '71234567_integration_version',
-    'unit_of_measurement': None,
-  })
-# ---
-# name: test_all_sensors[sensor.ksemnobr_version-state]
-  StateSnapshot({
-    'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'KSEMNOBR Version',
-      'github_tag': 'v0.7.0',
-      <EntityStateAttribute.ICON: 'icon'>: 'mdi:tag-outline',
-      'version': '0.7.0',
-    }),
-    'context': <ANY>,
-    'entity_id': 'sensor.ksemnobr_version',
-    'last_changed': <ANY>,
-    'last_reported': <ANY>,
-    'last_updated': <ANY>,
-    'state': '0.7.0',
-  })
-# ---
 # name: test_all_sensors[sensor.smartmeter_active_charge_mode-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
@@ -84,7 +31,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_charge_mode',
     'unique_id': '71234567_obis_40994',
     'unit_of_measurement': None,
   })
@@ -139,7 +86,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_energy_export',
     'unique_id': '71234567_obis_516',
     'unit_of_measurement': 'Wh',
   })
@@ -197,7 +144,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_energy_export_phase',
     'unique_id': '71234567_obis_596',
     'unit_of_measurement': 'Wh',
   })
@@ -255,7 +202,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_energy_export_phase',
     'unique_id': '71234567_obis_676',
     'unit_of_measurement': 'Wh',
   })
@@ -313,7 +260,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_energy_export_phase',
     'unique_id': '71234567_obis_756',
     'unit_of_measurement': 'Wh',
   })
@@ -371,7 +318,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_energy_import',
     'unique_id': '71234567_obis_512',
     'unit_of_measurement': 'Wh',
   })
@@ -429,7 +376,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_energy_import_phase',
     'unique_id': '71234567_obis_592',
     'unit_of_measurement': 'Wh',
   })
@@ -487,7 +434,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_energy_import_phase',
     'unique_id': '71234567_obis_672',
     'unit_of_measurement': 'Wh',
   })
@@ -545,7 +492,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_energy_import_phase',
     'unique_id': '71234567_obis_752',
     'unit_of_measurement': 'Wh',
   })
@@ -603,7 +550,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_power_export',
     'unique_id': '71234567_obis_2',
     'unit_of_measurement': 'W',
   })
@@ -661,7 +608,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_power_export_phase',
     'unique_id': '71234567_obis_42',
     'unit_of_measurement': 'W',
   })
@@ -719,7 +666,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_power_export_phase',
     'unique_id': '71234567_obis_82',
     'unit_of_measurement': 'W',
   })
@@ -777,7 +724,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_power_export_phase',
     'unique_id': '71234567_obis_122',
     'unit_of_measurement': 'W',
   })
@@ -835,7 +782,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_power_import',
     'unique_id': '71234567_obis_0',
     'unit_of_measurement': 'W',
   })
@@ -893,7 +840,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_power_import_phase',
     'unique_id': '71234567_obis_40',
     'unit_of_measurement': 'W',
   })
@@ -951,7 +898,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_power_import_phase',
     'unique_id': '71234567_obis_80',
     'unit_of_measurement': 'W',
   })
@@ -1009,7 +956,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'active_power_import_phase',
     'unique_id': '71234567_obis_120',
     'unit_of_measurement': 'W',
   })
@@ -1064,7 +1011,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_energy_export',
     'unique_id': '71234567_obis_548',
     'unit_of_measurement': 'VAh',
   })
@@ -1118,7 +1065,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_energy_export_phase',
     'unique_id': '71234567_obis_628',
     'unit_of_measurement': 'VAh',
   })
@@ -1172,7 +1119,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_energy_export_phase',
     'unique_id': '71234567_obis_708',
     'unit_of_measurement': 'VAh',
   })
@@ -1226,7 +1173,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_energy_export_phase',
     'unique_id': '71234567_obis_788',
     'unit_of_measurement': 'VAh',
   })
@@ -1280,7 +1227,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_energy_import',
     'unique_id': '71234567_obis_544',
     'unit_of_measurement': 'VAh',
   })
@@ -1334,7 +1281,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_energy_import_phase',
     'unique_id': '71234567_obis_624',
     'unit_of_measurement': 'VAh',
   })
@@ -1388,7 +1335,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_energy_import_phase',
     'unique_id': '71234567_obis_704',
     'unit_of_measurement': 'VAh',
   })
@@ -1442,7 +1389,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_energy_import_phase',
     'unique_id': '71234567_obis_784',
     'unit_of_measurement': 'VAh',
   })
@@ -1499,7 +1446,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_power_export',
     'unique_id': '71234567_obis_18',
     'unit_of_measurement': 'VA',
   })
@@ -1557,7 +1504,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_power_export_phase',
     'unique_id': '71234567_obis_58',
     'unit_of_measurement': 'VA',
   })
@@ -1615,7 +1562,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_power_export_phase',
     'unique_id': '71234567_obis_98',
     'unit_of_measurement': 'VA',
   })
@@ -1673,7 +1620,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_power_export_phase',
     'unique_id': '71234567_obis_138',
     'unit_of_measurement': 'VA',
   })
@@ -1731,7 +1678,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_power_import',
     'unique_id': '71234567_obis_16',
     'unit_of_measurement': 'VA',
   })
@@ -1789,7 +1736,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_power_import_phase',
     'unique_id': '71234567_obis_56',
     'unit_of_measurement': 'VA',
   })
@@ -1847,7 +1794,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_power_import_phase',
     'unique_id': '71234567_obis_96',
     'unit_of_measurement': 'VA',
   })
@@ -1905,7 +1852,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'apparent_power_import_phase',
     'unique_id': '71234567_obis_136',
     'unit_of_measurement': 'VA',
   })
@@ -1960,7 +1907,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'cpu_load',
     'unique_id': '71234567_cpuload',
     'unit_of_measurement': '%',
   })
@@ -2017,7 +1964,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'cpu_temperature',
     'unique_id': '71234567_cputemp',
     'unit_of_measurement': <UnitOfTemperature.CELSIUS: '°C'>,
   })
@@ -2075,7 +2022,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'current_phase',
     'unique_id': '71234567_obis_60',
     'unit_of_measurement': 'A',
   })
@@ -2133,7 +2080,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'current_phase',
     'unique_id': '71234567_obis_100',
     'unit_of_measurement': 'A',
   })
@@ -2191,7 +2138,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'current_phase',
     'unique_id': '71234567_obis_140',
     'unit_of_measurement': 'A',
   })
@@ -2244,7 +2191,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'curtailment_active',
     'unique_id': '71234567_obis_41012',
     'unit_of_measurement': None,
   })
@@ -2299,9 +2246,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'flash_app_free',
     'unique_id': '71234567_flashappfree',
-    'unit_of_measurement': 'B',
+    'unit_of_measurement': <UnitOfInformation.BYTES: 'B'>,
   })
 # ---
 # name: test_all_sensors[sensor.smartmeter_flash_app_free-state]
@@ -2310,7 +2257,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'data_size',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Smartmeter Flash app free',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'B',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfInformation.BYTES: 'B'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.smartmeter_flash_app_free',
@@ -2357,9 +2304,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'flash_app_total',
     'unique_id': '71234567_flashapptotal',
-    'unit_of_measurement': 'B',
+    'unit_of_measurement': <UnitOfInformation.BYTES: 'B'>,
   })
 # ---
 # name: test_all_sensors[sensor.smartmeter_flash_app_total-state]
@@ -2368,7 +2315,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'data_size',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Smartmeter Flash app total',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'B',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfInformation.BYTES: 'B'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.smartmeter_flash_app_total',
@@ -2415,9 +2362,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'flash_data_free',
     'unique_id': '71234567_flashdatafree',
-    'unit_of_measurement': 'B',
+    'unit_of_measurement': <UnitOfInformation.BYTES: 'B'>,
   })
 # ---
 # name: test_all_sensors[sensor.smartmeter_flash_data_free-state]
@@ -2426,7 +2373,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'data_size',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Smartmeter Flash data free',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'B',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfInformation.BYTES: 'B'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.smartmeter_flash_data_free',
@@ -2473,9 +2420,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'flash_data_total',
     'unique_id': '71234567_flashdatatotal',
-    'unit_of_measurement': 'B',
+    'unit_of_measurement': <UnitOfInformation.BYTES: 'B'>,
   })
 # ---
 # name: test_all_sensors[sensor.smartmeter_flash_data_total-state]
@@ -2484,7 +2431,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'data_size',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Smartmeter Flash data total',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'B',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfInformation.BYTES: 'B'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.smartmeter_flash_data_total',
@@ -2531,7 +2478,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'grid_power_total',
     'unique_id': '71234567_obis_40972',
     'unit_of_measurement': 'W',
   })
@@ -2589,7 +2536,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'home_consumption',
     'unique_id': '71234567_obis_40982',
     'unit_of_measurement': 'W',
   })
@@ -2647,7 +2594,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'home_consumption_from_battery',
     'unique_id': '71234567_obis_40990',
     'unit_of_measurement': 'W',
   })
@@ -2705,7 +2652,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'home_consumption_from_grid',
     'unique_id': '71234567_obis_40992',
     'unit_of_measurement': 'W',
   })
@@ -2763,7 +2710,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'home_consumption_from_pv',
     'unique_id': '71234567_obis_40988',
     'unit_of_measurement': 'W',
   })
@@ -2821,7 +2768,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'minimum_active_power_import',
     'unique_id': '71234567_obis_146',
     'unit_of_measurement': 'W',
   })
@@ -2876,7 +2823,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'power_factor',
     'unique_id': '71234567_obis_24',
     'unit_of_measurement': None,
   })
@@ -2930,7 +2877,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'power_factor_phase',
     'unique_id': '71234567_obis_64',
     'unit_of_measurement': None,
   })
@@ -2984,7 +2931,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'power_factor_phase',
     'unique_id': '71234567_obis_104',
     'unit_of_measurement': None,
   })
@@ -3038,7 +2985,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'power_factor_phase',
     'unique_id': '71234567_obis_144',
     'unit_of_measurement': None,
   })
@@ -3095,9 +3042,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'ram_free',
     'unique_id': '71234567_ramfree',
-    'unit_of_measurement': 'kB',
+    'unit_of_measurement': <UnitOfInformation.KILOBYTES: 'kB'>,
   })
 # ---
 # name: test_all_sensors[sensor.smartmeter_ram_free-state]
@@ -3106,7 +3053,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'data_size',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Smartmeter RAM free',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'kB',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfInformation.KILOBYTES: 'kB'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.smartmeter_ram_free',
@@ -3153,9 +3100,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'ram_total',
     'unique_id': '71234567_ramtotal',
-    'unit_of_measurement': 'kB',
+    'unit_of_measurement': <UnitOfInformation.KILOBYTES: 'kB'>,
   })
 # ---
 # name: test_all_sensors[sensor.smartmeter_ram_total-state]
@@ -3164,7 +3111,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'data_size',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Smartmeter RAM total',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'kB',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfInformation.KILOBYTES: 'kB'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.smartmeter_ram_total',
@@ -3208,7 +3155,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_energy_export',
     'unique_id': '71234567_obis_524',
     'unit_of_measurement': 'varh',
   })
@@ -3263,7 +3210,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_energy_export_phase',
     'unique_id': '71234567_obis_604',
     'unit_of_measurement': 'varh',
   })
@@ -3318,7 +3265,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_energy_export_phase',
     'unique_id': '71234567_obis_684',
     'unit_of_measurement': 'varh',
   })
@@ -3373,7 +3320,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_energy_export_phase',
     'unique_id': '71234567_obis_764',
     'unit_of_measurement': 'varh',
   })
@@ -3428,7 +3375,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_energy_import',
     'unique_id': '71234567_obis_520',
     'unit_of_measurement': 'varh',
   })
@@ -3483,7 +3430,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_energy_import_phase',
     'unique_id': '71234567_obis_600',
     'unit_of_measurement': 'varh',
   })
@@ -3538,7 +3485,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_energy_import_phase',
     'unique_id': '71234567_obis_680',
     'unit_of_measurement': 'varh',
   })
@@ -3593,7 +3540,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_energy_import_phase',
     'unique_id': '71234567_obis_760',
     'unit_of_measurement': 'varh',
   })
@@ -3651,7 +3598,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_power_export',
     'unique_id': '71234567_obis_6',
     'unit_of_measurement': 'var',
   })
@@ -3709,7 +3656,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_power_export_phase',
     'unique_id': '71234567_obis_46',
     'unit_of_measurement': 'var',
   })
@@ -3767,7 +3714,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_power_export_phase',
     'unique_id': '71234567_obis_86',
     'unit_of_measurement': 'var',
   })
@@ -3825,7 +3772,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_power_export_phase',
     'unique_id': '71234567_obis_126',
     'unit_of_measurement': 'var',
   })
@@ -3883,7 +3830,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_power_import',
     'unique_id': '71234567_obis_4',
     'unit_of_measurement': 'var',
   })
@@ -3941,7 +3888,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_power_import_phase',
     'unique_id': '71234567_obis_44',
     'unit_of_measurement': 'var',
   })
@@ -3999,7 +3946,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_power_import_phase',
     'unique_id': '71234567_obis_84',
     'unit_of_measurement': 'var',
   })
@@ -4057,7 +4004,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'reactive_power_import_phase',
     'unique_id': '71234567_obis_124',
     'unit_of_measurement': 'var',
   })
@@ -4115,7 +4062,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'sum_battery_charge_discharge_dc',
     'unique_id': '71234567_obis_40984',
     'unit_of_measurement': 'W',
   })
@@ -4173,7 +4120,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'sum_inverter_control_values',
     'unique_id': '71234567_obis_41010',
     'unit_of_measurement': 'W',
   })
@@ -4231,7 +4178,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'sum_output_inverter_ac',
     'unique_id': '71234567_obis_40974',
     'unit_of_measurement': 'W',
   })
@@ -4289,7 +4236,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'sum_pv_power_inverter_dc',
     'unique_id': '71234567_obis_40976',
     'unit_of_measurement': 'W',
   })
@@ -4347,7 +4294,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'sum_wallbox_charge_power_battery',
     'unique_id': '71234567_obis_41000',
     'unit_of_measurement': 'W',
   })
@@ -4405,7 +4352,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'sum_wallbox_charge_power_grid',
     'unique_id': '71234567_obis_41002',
     'unit_of_measurement': 'W',
   })
@@ -4463,7 +4410,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'sum_wallbox_charge_power_pv',
     'unique_id': '71234567_obis_40998',
     'unit_of_measurement': 'W',
   })
@@ -4521,7 +4468,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'sum_wallbox_charge_power_total',
     'unique_id': '71234567_obis_40996',
     'unit_of_measurement': 'W',
   })
@@ -4579,7 +4526,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'supply_frequency',
     'unique_id': '71234567_obis_26',
     'unit_of_measurement': 'Hz',
   })
@@ -4634,7 +4581,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'system_state_of_charge',
     'unique_id': '71234567_obis_40986',
     'unit_of_measurement': '%',
   })
@@ -4692,7 +4639,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'voltage_phase',
     'unique_id': '71234567_obis_62',
     'unit_of_measurement': 'V',
   })
@@ -4750,7 +4697,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'voltage_phase',
     'unique_id': '71234567_obis_102',
     'unit_of_measurement': 'V',
   })
@@ -4808,7 +4755,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'voltage_phase',
     'unique_id': '71234567_obis_142',
     'unit_of_measurement': 'V',
   })
@@ -4866,9 +4813,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'available_charging_power',
     'unique_id': 'ksem_evse_available_power',
-    'unit_of_measurement': 'W',
+    'unit_of_measurement': <UnitOfPower.WATT: 'W'>,
   })
 # ---
 # name: test_all_sensors[sensor.wallbox_available_charging_power-state]
@@ -4890,7 +4837,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Available charging power',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'W',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.WATT: 'W'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.wallbox_available_charging_power',
@@ -4937,7 +4884,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'charged_energy',
     'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49254',
     'unit_of_measurement': 'Wh',
   })
@@ -4995,7 +4942,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'charging_current_phase',
     'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49218',
     'unit_of_measurement': 'A',
   })
@@ -5053,7 +5000,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'charging_current_phase',
     'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49220',
     'unit_of_measurement': 'A',
   })
@@ -5111,7 +5058,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'charging_current_phase',
     'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49222',
     'unit_of_measurement': 'A',
   })
@@ -5169,7 +5116,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'charging_power',
     'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49246',
     'unit_of_measurement': 'W',
   })
@@ -5227,9 +5174,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'charging_power_phase',
     'unique_id': 'ksem_evse_charging_power_l1',
-    'unit_of_measurement': 'W',
+    'unit_of_measurement': <UnitOfPower.WATT: 'W'>,
   })
 # ---
 # name: test_all_sensors[sensor.wallbox_charging_power_l1-state]
@@ -5238,7 +5185,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Charging power L1',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'W',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.WATT: 'W'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.wallbox_charging_power_l1',
@@ -5285,9 +5232,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'charging_power_phase',
     'unique_id': 'ksem_evse_charging_power_l2',
-    'unit_of_measurement': 'W',
+    'unit_of_measurement': <UnitOfPower.WATT: 'W'>,
   })
 # ---
 # name: test_all_sensors[sensor.wallbox_charging_power_l2-state]
@@ -5296,7 +5243,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Charging power L2',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'W',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.WATT: 'W'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.wallbox_charging_power_l2',
@@ -5343,9 +5290,9 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'charging_power_phase',
     'unique_id': 'ksem_evse_charging_power_l3',
-    'unit_of_measurement': 'W',
+    'unit_of_measurement': <UnitOfPower.WATT: 'W'>,
   })
 # ---
 # name: test_all_sensors[sensor.wallbox_charging_power_l3-state]
@@ -5354,7 +5301,7 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Charging power L3',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'W',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.WATT: 'W'>,
     }),
     'context': <ANY>,
     'entity_id': 'sensor.wallbox_charging_power_l3',
@@ -5416,7 +5363,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'evse_status',
     'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49200',
     'unit_of_measurement': None,
   })
@@ -5491,7 +5438,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'session_duration',
     'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49258',
     'unit_of_measurement': 's',
   })
@@ -5544,7 +5491,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'wallbox_state',
     'unique_id': '0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_state',
     'unit_of_measurement': None,
   })
@@ -5607,7 +5554,7 @@
     'previous_unique_id': None,
     'suggested_object_id': None,
     'supported_features': 0,
-    'translation_key': None,
+    'translation_key': 'status',
     'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49206',
     'unit_of_measurement': None,
   })

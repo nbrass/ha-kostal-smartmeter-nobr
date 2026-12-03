@@ -1,14 +1,28 @@
 {
   "domain": "ksemnobr",
   "name": "Kostal Smartmeter NoBr",
-  "codeowners": ["@nbrass"],
+  "codeowners": [
+    "@nbrass"
+  ],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/nbrass/ha-kostal-smartmeter-nobr",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/nbrass/ha-kostal-smartmeter-nobr/issues",
-  "loggers": ["pymodbus"],
-  "requirements": ["pymodbus>=3.7.0"],
-  "version": "0.7.0"
+  "loggers": [
+    "pymodbus"
+  ],
+  "requirements": [
+    "pymodbus>=3.7.0"
+  ],
+  "version": "0.7.0",
+  "zeroconf": [
+    {
+      "type": "_ship._tcp.local.",
+      "properties": {
+        "model": "ksem*"
+      }
+    }
+  ]
 }

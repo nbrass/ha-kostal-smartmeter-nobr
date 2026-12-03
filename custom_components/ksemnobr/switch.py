@@ -1,82 +1,106 @@
-import logging
+"""Switches of the wallbox: battery usage during PV, pause charging."""
+
+from __future__ import annotations
+
+from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
+from .api import KsemClient
+from .coordinator import KsemConfigEntry, KsemWallboxCoordinator
+from .entity import KsemEntity, KsemWallboxEntity, ksem_command
 from .helper import setup_wallbox_entities
 
-_LOGGER = logging.getLogger(__name__)
+# Writes go to one device: one at a time
+PARALLEL_UPDATES = 1
 
 
-async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities):
-    data = hass.data[DOMAIN][entry.entry_id]
-    coordinator = data["wallbox_coordinator"]
-    client = data["client"]
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: KsemConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the switches."""
+    data = entry.runtime_data
+    coordinator = data.wallbox
 
-    def _entities(_wb, device_info):
-        entities = [
-            BatteryUsageSwitch(coordinator, client, device_info, entry.entry_id)
+    def _entities(_wb: dict, device_info: DeviceInfo) -> list[SwitchEntity]:
+        entities: list[SwitchEntity] = [
+            BatteryUsageSwitch(coordinator, data.client, device_info, entry.entry_id)
         ]
-        for evse in (coordinator.data or {}).get("evse") or []:
-            if evse.get("uuid"):
-                entities.append(
-                    KsemChargePauseSwitch(
-                        coordinator, client, device_info, entry.entry_id, evse["uuid"]
-                    )
-                )
+        entities.extend(
+            KsemChargePauseSwitch(
+                coordinator, data.client, device_info, entry.entry_id, evse["uuid"]
+            )
+            for evse in (coordinator.data or {}).get("evse") or []
+            if evse.get("uuid")
+        )
         return entities
 
-    setup_wallbox_entities(hass, entry, _entities, async_add_entities)
+    setup_wallbox_entities(entry, _entities, async_add_entities)
 
 
-class BatteryUsageSwitch(CoordinatorEntity, SwitchEntity):
-    _attr_has_entity_name = True
-    _attr_name = "Battery usage during PV"
+class BatteryUsageSwitch(KsemWallboxEntity, SwitchEntity):
+    """Whether the home battery may charge the car in the PV modes."""
 
-    def __init__(self, coordinator, client, device_info, entry_id: str):
-        super().__init__(coordinator)
-        self._client = client
+    _attr_translation_key = "battery_usage_during_pv"
+
+    def __init__(
+        self,
+        coordinator: KsemWallboxCoordinator,
+        client: KsemClient,
+        device_info: DeviceInfo,
+        entry_id: str,
+    ) -> None:
         # Unique per config entry, if the integration is installed multiple times
-        self._attr_unique_id = f"{entry_id}_ksem_battery_usage"
-        self._attr_device_info = device_info
+        super().__init__(coordinator, device_info, f"{entry_id}_ksem_battery_usage")
+        self._client = client
 
     @property
     def available(self) -> bool:
-        # None = energyflow config could not be read in the last update
+        # None = energy flow config could not be read in the last update
         return (
             super().available
             and (self.coordinator.data or {}).get("energyflow_config") is not None
         )
 
     @property
-    def is_on(self):
+    def is_on(self) -> bool:
         cfg = (self.coordinator.data or {}).get("energyflow_config") or {}
         return bool(cfg.get("batteryusage", False))
 
-    async def async_turn_on(self, **kwargs):
+    @ksem_command
+    async def async_turn_on(self, **kwargs: Any) -> None:
         await self._client.set_battery_usage(True)
         await self.coordinator.async_request_refresh()
 
-    async def async_turn_off(self, **kwargs):
+    @ksem_command
+    async def async_turn_off(self, **kwargs: Any) -> None:
         await self._client.set_battery_usage(False)
         await self.coordinator.async_request_refresh()
 
 
-class KsemChargePauseSwitch(CoordinatorEntity, SwitchEntity):
-    _attr_has_entity_name = True
-    _attr_name = "Pause charging"
-    _attr_icon = "mdi:pause-circle"
+class KsemChargePauseSwitch(KsemEntity[KsemWallboxCoordinator], SwitchEntity):
+    """Pause charging of one wallbox."""
 
-    def __init__(self, coordinator, client, device_info, entry_id, uuid):
-        super().__init__(coordinator)
+    _attr_translation_key = "pause_charging"
+
+    def __init__(
+        self,
+        coordinator: KsemWallboxCoordinator,
+        client: KsemClient,
+        device_info: DeviceInfo,
+        entry_id: str,
+        uuid: str,
+    ) -> None:
+        super().__init__(coordinator, device_info, f"{entry_id}_pause_{uuid}")
         self._client = client
         self._uuid = uuid
-        self._attr_device_info = device_info
-        self._attr_unique_id = f"{entry_id}_pause_{uuid}"
 
-    def _evse(self) -> dict | None:
+    def _evse(self) -> dict[str, Any] | None:
         for wb in (self.coordinator.data or {}).get("evse") or []:
             if wb.get("uuid") == self._uuid:
                 return wb
@@ -87,7 +111,7 @@ class KsemChargePauseSwitch(CoordinatorEntity, SwitchEntity):
         return super().available and self._evse() is not None
 
     @property
-    def is_on(self):
+    def is_on(self) -> bool | None:
         wb = self._evse()
         if not wb:
             return None
@@ -95,12 +119,13 @@ class KsemChargePauseSwitch(CoordinatorEntity, SwitchEntity):
         # sub-state like "...SubStatePaused..." exists is not verified yet.
         return "Paused" in (wb.get("state") or "")
 
-    async def async_turn_on(self, **kwargs):
-        # Schalter AN -> Pause AKTIV -> {"pause": true}.
+    @ksem_command
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        # Switch on = pause active
         await self._client.set_pause_charging(self._uuid, True)
         await self.coordinator.async_request_refresh()
 
-    async def async_turn_off(self, **kwargs):
-        # Schalter AUS -> Pause INAKTIV -> {"pause": false}.
+    @ksem_command
+    async def async_turn_off(self, **kwargs: Any) -> None:
         await self._client.set_pause_charging(self._uuid, False)
         await self.coordinator.async_request_refresh()

@@ -20,7 +20,7 @@ from custom_components.ksemnobr.api import (
     Tokens,
 )
 
-from .conftest import BASE, DOMAIN, HOST, UUID, mock_response
+from .conftest import BASE, HOST, UUID, mock_response
 
 TOKEN = f"{BASE}/api/web-login/token"
 INFO = f"{BASE}/api/device-settings"
@@ -243,13 +243,13 @@ class TestSetChargeMode:
         self, client: KsemClient, aioclient_mock: AiohttpClientMocker
     ) -> None:
         with pytest.raises(ChargeModeUnknown):
-            await client.set_charge_mode(minpvpowerquota=50, entry_id="e")
+            await client.set_charge_mode(minpvpowerquota=50)
         assert aioclient_mock.call_count == 0
 
     async def test_defaults_without_cache(
         self, client: KsemClient, aioclient_mock: AiohttpClientMocker
     ) -> None:
-        await client.set_charge_mode(mode="grid", entry_id="e")
+        await client.set_charge_mode(mode="grid")
         assert self._payload(aioclient_mock) == {
             "mode": "grid",
             "mincharginpowerquota": 100,
@@ -260,46 +260,39 @@ class TestSetChargeMode:
         }
 
     async def test_cache_fills_and_follows(
-        self,
-        hass: HomeAssistant,
-        client: KsemClient,
-        aioclient_mock: AiohttpClientMocker,
+        self, client: KsemClient, aioclient_mock: AiohttpClientMocker
     ) -> None:
-        hass.data[DOMAIN] = {
-            "e": {
-                "last_chargemode": {
-                    "mode": "hybrid",
-                    "mincharginpowerquota": 25,
-                    "minpvpowerquota": 40,
-                    "other": "kept",
-                }
-            }
+        client.last_chargemode = {
+            "mode": "hybrid",
+            "mincharginpowerquota": 25,
+            "minpvpowerquota": 40,
+            "other": "kept",
         }
-        await client.set_charge_mode(mincharginpowerquota=0, entry_id="e")
+        await client.set_charge_mode(mincharginpowerquota=0)
         payload = self._payload(aioclient_mock)
         assert payload["mode"] == "hybrid"
         assert payload["mincharginpowerquota"] == 0  # 0 is a value, not "missing"
         assert payload["minpvpowerquota"] == 40
         assert payload["lastminchargingpowerquota"] == 0
 
-        cache = hass.data[DOMAIN]["e"]["last_chargemode"]
-        assert cache["mincharginpowerquota"] == 0
-        assert cache["other"] == "kept"
+        assert client.last_chargemode["mincharginpowerquota"] == 0
+        assert client.last_chargemode["other"] == "kept"
 
-        await client.set_charge_mode(minpvpowerquota=0, entry_id="e")
+        await client.set_charge_mode(minpvpowerquota=0)
         payload = self._payload(aioclient_mock)
         assert payload["mincharginpowerquota"] == 0
         assert payload["minpvpowerquota"] == 0
 
-    async def test_no_cache_write_for_unknown_entry(
-        self,
-        hass: HomeAssistant,
-        client: KsemClient,
-        aioclient_mock: AiohttpClientMocker,
+    async def test_cache_untouched_when_refused(
+        self, client: KsemClient, aioclient_mock: AiohttpClientMocker
     ) -> None:
-        hass.data[DOMAIN] = {}
-        await client.set_charge_mode(mode="pv", entry_id="gone")
-        assert hass.data[DOMAIN] == {}
+        aioclient_mock.clear_requests()
+        _token(aioclient_mock)
+        aioclient_mock.put(f"{BASE}/api/e-mobility/config/chargemode", status=400)
+        client.last_chargemode = {"mode": "pv"}
+        with pytest.raises(aiohttp.ClientResponseError):
+            await client.set_charge_mode(mode="grid")
+        assert client.last_chargemode == {"mode": "pv"}
 
 
 async def test_every_request_has_a_timeout(hass: HomeAssistant) -> None:
