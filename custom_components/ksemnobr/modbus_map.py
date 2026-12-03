@@ -5,7 +5,23 @@
 ``strings.json`` and the translations. ``enabled_default: False`` marks
 values most users don't need (per phase, reactive/apparent, power factor,
 frequency): they are created disabled and can be enabled in the UI.
+``map`` turns a code into a state key (``device_class: "enum"``); the state
+names are in the ``state`` part of the translations. ``entity_category:
+"diagnostic"`` files a value under the device's diagnostics.
+
+Source: "KOSTAL Smart Energy Meter - Interface Description Modbus" (2025).
 """
+
+# Charge modes of registers 40994, 41168 and 41169. 0 = no comfort functions
+# (no wallbox activated on the KSEM).
+CHARGE_MODES = {
+    0: "none",
+    1: "lock",
+    2: "power",
+    3: "solar_pure",
+    4: "solar_plus",
+    5: "time",
+}
 
 SENSOR_DEFINITIONS = {
     0: {
@@ -614,27 +630,39 @@ SENSOR_DEFINITIONS = {
         "device": "wallbox",
         "device_class": "enum",
         "state_class": None,
-        # Manufacturer-independent EVSE status codes
-        # (KOSTAL KSEM Modbus interface, register 49200)
+        # Manufacturer-independent EVSE status codes (KOSTAL KSEM Modbus
+        # interface, register 49200). The values are the state keys of the
+        # translations. "Offline" in the documentation means "no vehicle
+        # connected", not an unreachable wallbox.
         "map": {
-            0: "Unknown",
-            1: "Offline",
-            2: "Finished, charging enabled",
-            3: "Finished, charging disabled",
-            10: "Charging",
-            11: "Probing",
-            12: "Paused (control algorithm)",
-            13: "Paused (external)",
-            14: "Paused (manual)",
-            15: "Paused (awaiting charge start)",
-            16: "Paused (awaiting probing start)",
-            17: "Paused (lock mode)",
-            20: "Error (EVSE)",
-            21: "Error (communication)",
-            22: "Error (internal)",
-            23: "Paused",
-            24: "Error",
+            0: "unknown",
+            1: "no_vehicle",
+            2: "finished_charging_enabled",
+            3: "finished_charging_disabled",
+            10: "charging",
+            11: "probing",
+            12: "paused_control",
+            13: "paused_external",
+            14: "paused_manual",
+            15: "paused_awaiting_charge",
+            16: "paused_awaiting_probing",
+            17: "paused_lock_mode",
+            20: "error_evse",
+            21: "error_communication",
+            22: "error_internal",
+            23: "paused",
+            24: "error",
         },
+    },
+    49202: {
+        # Event ID of the wallbox (ENECTOR manual, "Störungsbehebung");
+        # 0 = no error
+        "name": "Error code",
+        "unit": None,
+        "scale": 1,
+        "type": "uint64",
+        "device": "wallbox",
+        "entity_category": "diagnostic",
     },
     49206: {
         "name": "Status",
@@ -644,16 +672,28 @@ SENSOR_DEFINITIONS = {
         "device": "wallbox",
         "device_class": "enum",
         "state_class": None,
+        # Manufacturer-specific status codes (register 49206)
         "map": {
-            0: "Unknown",
-            1: "Offline",
-            2: "Connected",
-            3: "Paused",
-            4: "Probing",
-            5: "Charging",
-            6: "Communication Error",
-            7: "Service Mode",
+            0: "unknown",
+            1: "no_vehicle",
+            2: "connected",
+            3: "paused",
+            4: "probing",
+            5: "charging",
+            6: "communication_error",
+            7: "service_mode",
         },
+    },
+    49216: {
+        # EvseHwImax: the current the wallbox hardware allows
+        "name": "Maximum supported current",
+        "unit": "A",
+        "scale": 0.001,
+        "type": "uint32",
+        "device_class": "current",
+        "device": "wallbox",
+        "entity_category": "diagnostic",
+        "enabled_default": False,
     },
     49218: {
         "name": "Charging current L1",
@@ -681,6 +721,36 @@ SENSOR_DEFINITIONS = {
         "device_class": "current",
         "state_class": "measurement",
         "device": "wallbox",
+    },
+    49224: {
+        "name": "Max charging current limit L1",
+        "unit": "A",
+        "scale": 0.001,
+        "type": "uint32",
+        "device_class": "current",
+        "device": "wallbox",
+        "entity_category": "diagnostic",
+        "enabled_default": False,
+    },
+    49226: {
+        "name": "Max charging current limit L2",
+        "unit": "A",
+        "scale": 0.001,
+        "type": "uint32",
+        "device_class": "current",
+        "device": "wallbox",
+        "entity_category": "diagnostic",
+        "enabled_default": False,
+    },
+    49228: {
+        "name": "Max charging current limit L3",
+        "unit": "A",
+        "scale": 0.001,
+        "type": "uint32",
+        "device_class": "current",
+        "device": "wallbox",
+        "entity_category": "diagnostic",
+        "enabled_default": False,
     },
     49246: {
         "name": "Charging power",
@@ -772,9 +842,12 @@ SENSOR_DEFINITIONS = {
         "device": "smartmeter",
     },
     40994: {
+        # The mode in effect; with Time Mode the one of the current time slot
         "name": "Active charge mode",
         "type": "uint16",
         "unit": None,
+        "device_class": "enum",
+        "map": CHARGE_MODES,
         "device": "smartmeter",
         "enabled_default": False,
     },
@@ -819,5 +892,26 @@ SENSOR_DEFINITIONS = {
         "type": "uint16",
         "unit": None,
         "device": "smartmeter",
+    },
+    # E-mobility block. Readable on port 502; writing needs Modbus TLS
+    # (port 802), the integration writes over the REST API instead.
+    41168: {
+        # The mode selected on the KSEM, including Time Mode
+        "name": "Configured charge mode",
+        "type": "uint16",
+        "unit": None,
+        "device_class": "enum",
+        "map": CHARGE_MODES,
+        "device": "wallbox",
+    },
+    41169: {
+        # Mode of the current Time Mode slot
+        "name": "Time Mode charge mode",
+        "type": "uint16",
+        "unit": None,
+        "device_class": "enum",
+        "map": {k: v for k, v in CHARGE_MODES.items() if k != 5},
+        "device": "wallbox",
+        "enabled_default": False,
     },
 }

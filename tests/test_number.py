@@ -1,4 +1,4 @@
-"""Number platform: quotas of the Solar Plus mode."""
+"""Number platform: PV power quota of the Solar Plus mode."""
 
 from unittest.mock import MagicMock, patch
 
@@ -30,7 +30,7 @@ from custom_components.ksemnobr.number import KsemQuotaNumber
 from .conftest import DOMAIN, FakeSession, ws_settle
 
 MIN_PV = "number.wallbox_min_pv_power"
-MIN_CHARGE = "number.wallbox_min_charging_power"
+MIN_CHARGE = "select.wallbox_min_charging_power"
 TOPIC = "config/e-mobility/chargemode"
 
 
@@ -75,14 +75,14 @@ async def test_quotas_from_websocket(
             "topic": TOPIC,
             "msg": {
                 "mode": "hybrid",
-                "mincharginpowerquota": 25,
+                "mincharginpowerquota": 75,
                 "minpvpowerquota": 40,
             },
         }
     )
     await ws_settle(hass)
     assert hass.states.get(MIN_PV).state == "40"
-    assert hass.states.get(MIN_CHARGE).state == "25"
+    assert hass.states.get(MIN_CHARGE).state == "percent_75"
 
     # A message with only one quota leaves the other alone
     mock_websocket.ws.push_json(
@@ -90,7 +90,7 @@ async def test_quotas_from_websocket(
     )
     await ws_settle(hass)
     assert hass.states.get(MIN_PV).state == "60"
-    assert hass.states.get(MIN_CHARGE).state == "25"
+    assert hass.states.get(MIN_CHARGE).state == "percent_75"
 
 
 async def test_quota_refused_while_mode_unknown(
@@ -107,22 +107,11 @@ async def test_quota_refused_while_mode_unknown(
     assert hass.states.get(MIN_PV).state == STATE_UNKNOWN
 
 
-@pytest.mark.parametrize(
-    ("entity_id", "key", "other_key", "other_value"),
-    [
-        (MIN_PV, "minpvpowerquota", "mincharginpowerquota", 25),
-        (MIN_CHARGE, "mincharginpowerquota", "minpvpowerquota", 40),
-    ],
-)
 async def test_quota_keeps_mode(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     mock_ksem: AiohttpClientMocker,
     mock_websocket: FakeSession,
-    entity_id: str,
-    key: str,
-    other_key: str,
-    other_value: int,
 ) -> None:
     await ws_settle(hass)
     mock_websocket.ws.push_json(
@@ -137,15 +126,15 @@ async def test_quota_keeps_mode(
     )
     await ws_settle(hass)
 
-    await _set(hass, entity_id, 50)
+    await _set(hass, MIN_PV, 50)
     payload = _puts(mock_ksem)[-1][2]
     assert payload["mode"] == "hybrid"
-    assert payload[key] == 50
-    assert payload[other_key] == other_value
-    assert hass.states.get(entity_id).state == "50"
+    assert payload["minpvpowerquota"] == 50
+    assert payload["mincharginpowerquota"] == 25
+    assert hass.states.get(MIN_PV).state == "50"
     # The cache follows, so a second change keeps the first one
     cache = init_integration.runtime_data.client.last_chargemode
-    assert cache[key] == 50
+    assert cache["minpvpowerquota"] == 50
     assert cache["mode"] == "hybrid"
 
 
@@ -175,7 +164,6 @@ async def test_quota_initial_from_cache(
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
     assert hass.states.get(MIN_PV).state == "70"
-    assert hass.states.get(MIN_CHARGE).state == "75"
 
 
 def test_update_before_added() -> None:

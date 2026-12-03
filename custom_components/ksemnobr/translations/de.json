@@ -59,9 +59,58 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "charging": {
+        "name": "Lädt"
+      },
+      "vehicle_connected": {
+        "name": "Fahrzeug verbunden"
+      }
+    },
+    "number": {
+      "min_pv_power": {
+        "name": "Min. PV-Leistung"
+      }
+    },
+    "select": {
+      "charge_mode": {
+        "name": "Lademodus",
+        "state": {
+          "lock": "Lock Mode",
+          "power": "Power Mode",
+          "solar_pure": "Solar Pure Mode",
+          "solar_plus": "Solar Plus Mode"
+        }
+      },
+      "min_charging_power": {
+        "name": "Mindestladeleistung",
+        "state": {
+          "minimum": "Minimum",
+          "percent_50": "50 %",
+          "percent_75": "75 %",
+          "maximum": "Maximum"
+        }
+      },
+      "phase_switching": {
+        "name": "Phasenumschaltung",
+        "state": {
+          "three_phases": "3 Phasen",
+          "one_phase": "1 Phase",
+          "automatic": "Automatisch"
+        }
+      }
+    },
     "sensor": {
       "active_charge_mode": {
-        "name": "Aktiver Lademodus"
+        "name": "Aktiver Lademodus",
+        "state": {
+          "none": "Keine Komfortfunktionen",
+          "lock": "Lock Mode",
+          "power": "Power Mode",
+          "solar_pure": "Solar Pure Mode",
+          "solar_plus": "Solar Plus Mode",
+          "time": "Time Mode"
+        }
       },
       "active_energy_export": {
         "name": "Wirkenergie Einspeisung"
@@ -126,6 +175,17 @@
       "charging_power_phase": {
         "name": "Ladeleistung {phase}"
       },
+      "configured_charge_mode": {
+        "name": "Eingestellter Lademodus",
+        "state": {
+          "none": "Keine Komfortfunktionen",
+          "lock": "Lock Mode",
+          "power": "Power Mode",
+          "solar_pure": "Solar Pure Mode",
+          "solar_plus": "Solar Plus Mode",
+          "time": "Time Mode"
+        }
+      },
       "cpu_load": {
         "name": "CPU-Last"
       },
@@ -138,8 +198,30 @@
       "curtailment_active": {
         "name": "Abregelung aktiv"
       },
+      "error_code": {
+        "name": "Fehlercode"
+      },
       "evse_status": {
-        "name": "EVSE-Status"
+        "name": "EVSE-Status",
+        "state": {
+          "unknown": "Unbekannt",
+          "no_vehicle": "Kein Fahrzeug",
+          "finished_charging_enabled": "Beendet, mit Ladefreigabe",
+          "finished_charging_disabled": "Beendet, ohne Ladefreigabe",
+          "charging": "Lädt",
+          "probing": "Initialisierung",
+          "paused_control": "Pausiert (Regelung)",
+          "paused_external": "Pausiert (extern)",
+          "paused_manual": "Pausiert (manuell)",
+          "paused_awaiting_charge": "Pausiert (wartet auf Ladebeginn)",
+          "paused_awaiting_probing": "Pausiert (wartet auf Initialisierung)",
+          "paused_lock_mode": "Pausiert (Lock Mode)",
+          "error_evse": "Fehler (Wallbox)",
+          "error_communication": "Fehler (Kommunikation mit dem Fahrzeug)",
+          "error_internal": "Fehler (intern)",
+          "paused": "Pausiert",
+          "error": "Fehler"
+        }
       },
       "flash_app_free": {
         "name": "Flash App frei"
@@ -167,6 +249,12 @@
       },
       "home_consumption_from_pv": {
         "name": "Hausverbrauch aus PV"
+      },
+      "max_charging_current_limit_phase": {
+        "name": "Ladestrombegrenzung {phase}"
+      },
+      "maximum_supported_current": {
+        "name": "Maximaler Strom der Wallbox"
       },
       "minimum_active_power_import": {
         "name": "Minimale Wirkleistung Bezug"
@@ -211,7 +299,17 @@
         "name": "Ladedauer"
       },
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "unknown": "Unbekannt",
+          "no_vehicle": "Kein Fahrzeug",
+          "connected": "Verbunden",
+          "paused": "Pausiert",
+          "probing": "Initialisierung",
+          "charging": "Lädt",
+          "communication_error": "Kommunikationsfehler",
+          "service_mode": "Servicemodus"
+        }
       },
       "sum_battery_charge_discharge_dc": {
         "name": "Summe Batterie Laden/Entladen DC"
@@ -243,27 +341,21 @@
       "system_state_of_charge": {
         "name": "Ladezustand System"
       },
+      "time_mode_charge_mode": {
+        "name": "Lademodus im Time Mode",
+        "state": {
+          "none": "Keine Komfortfunktionen",
+          "lock": "Lock Mode",
+          "power": "Power Mode",
+          "solar_pure": "Solar Pure Mode",
+          "solar_plus": "Solar Plus Mode"
+        }
+      },
       "voltage_phase": {
         "name": "Spannung {phase}"
       },
       "wallbox_state": {
         "name": "Zustand"
-      }
-    },
-    "select": {
-      "charge_mode": {
-        "name": "Lademodus"
-      },
-      "phase_switching": {
-        "name": "Phasenumschaltung"
-      }
-    },
-    "number": {
-      "min_pv_power": {
-        "name": "Min. PV-Leistung"
-      },
-      "min_charging_power": {
-        "name": "Min. Ladeleistung"
       }
     },
     "switch": {

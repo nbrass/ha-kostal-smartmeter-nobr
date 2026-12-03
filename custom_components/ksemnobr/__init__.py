@@ -26,7 +26,13 @@ from .modbus_helper import KsemModbusClient
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SWITCH]
+PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: KsemConfigEntry) -> bool:
@@ -74,6 +80,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: KsemConfigEntry) -> bool
     if mac := info.get("Mac"):
         device_info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
 
+    # Registered now, so the wallbox can name it as its parent by device ID
+    meter = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, **device_info
+    )
+
     wb = first_evse_from_coordinator(wallbox)
     entry.runtime_data = KsemData(
         client=client,
@@ -83,26 +94,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: KsemConfigEntry) -> bool
         modbus=modbus,
         serial=serial,
         device_info=device_info,
-        wallbox_device_info=build_wallbox_device_info(wb, serial) if wb else None,
+        meter_device_id=meter.id,
+        wallbox_device_info=(
+            build_wallbox_device_info(wb, serial, meter.id) if wb else None
+        ),
     )
 
-    _remove_version_sensor(hass, serial)
+    _remove_old_entities(hass, entry, serial)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-def _remove_version_sensor(hass: HomeAssistant, serial: str) -> None:
-    """Remove the "KSEMNOBR Version" sensor of versions before 0.7.0.
+def _remove_old_entities(
+    hass: HomeAssistant, entry: KsemConfigEntry, serial: str
+) -> None:
+    """Remove entities of versions before 0.7.0 that were replaced.
 
-    The version is shown on the integration page; the sensor had no device
-    and only duplicated it.
+    - "KSEMNOBR Version" sensor: the version is shown on the integration
+      page; the sensor had no device and only duplicated it.
+    - "Min charging power" number: now a select, since the KSEM only knows
+      four steps.
     """
     registry = er.async_get(hass)
-    if entity_id := registry.async_get_entity_id(
-        Platform.SENSOR, DOMAIN, f"{serial}_integration_version"
+    for platform, unique_id in (
+        (Platform.SENSOR, f"{serial}_integration_version"),
+        (Platform.NUMBER, f"{entry.entry_id}_ksem_mincharginpowerquota"),
     ):
-        registry.async_remove(entity_id)
+        if entity_id := registry.async_get_entity_id(platform, DOMAIN, unique_id):
+            registry.async_remove(entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: KsemConfigEntry) -> bool:

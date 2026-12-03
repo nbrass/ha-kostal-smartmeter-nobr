@@ -22,6 +22,7 @@ from .modbus_helper import KsemModbusClient
 
 if TYPE_CHECKING:
     from .number import KsemQuotaNumber
+    from .select import KsemMinChargingPowerSelect
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,10 +46,14 @@ class KsemData:
     modbus: KsemModbusCoordinator
     serial: str
     device_info: DeviceInfo
+    # Device registry ID of the meter, parent of the wallbox device
+    meter_device_id: str | None = None
     # None until a wallbox is known; helper.wallbox_device_info() fills it
     wallbox_device_info: DeviceInfo | None = None
-    # Quota numbers, fed by the charge mode WebSocket of the select platform
-    quota_entities: dict[str, KsemQuotaNumber] = field(default_factory=dict)
+    # Quota entities ("minpv", "mincharge"), fed by the charge mode WebSocket
+    quota_entities: dict[str, KsemQuotaNumber | KsemMinChargingPowerSelect] = field(
+        default_factory=dict
+    )
 
 
 def _update_failed(key: str, err: Exception) -> UpdateFailed:

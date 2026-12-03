@@ -1,4 +1,4 @@
-"""Charge mode and phase switching of the wallbox."""
+"""Charge mode, minimum charging power and phase switching of the wallbox."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from .api import KsemClient
 from .const import DOMAIN
 from .coordinator import KsemConfigEntry, KsemData, KsemWallboxCoordinator
 from .entity import KsemWallboxEntity, ksem_command
-from .helper import setup_wallbox_entities
+from .helper import first_evse_from_coordinator, setup_wallbox_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,16 +37,31 @@ PHASE_SWITCH_PENDING_TIMEOUT = timedelta(seconds=200)
 WS_HEARTBEAT = 55
 WS_RECONNECT_DELAY = 30
 
+# Charge mode of the REST API -> option (state key of the translations).
+# Time Mode can't be selected: the value the KSEM sends for it is not
+# documented. While it is active the select shows "unknown"; the sensor
+# "Configured charge mode" (Modbus) shows it.
 MODE_MAP = {
-    "lock": "Lock Mode",
-    "grid": "Power Mode",
-    "pv": "Solar Pure Mode",
-    "hybrid": "Solar Plus Mode",
+    "lock": "lock",
+    "grid": "power",
+    "pv": "solar_pure",
+    "hybrid": "solar_plus",
 }
 REVERSE_MODE_MAP = {v: k for k, v in MODE_MAP.items()}
 
-PHASE_MAP = {0: "3 Phases", 1: "1 Phase", 2: "Automatic"}
+PHASE_MAP = {0: "three_phases", 1: "one_phase", 2: "automatic"}
 REVERSE_PHASE_MAP = {v: k for k, v in PHASE_MAP.items()}
+
+# Minimum charging power of the Solar Plus mode in percent of the maximum.
+# The KSEM knows only these steps (Modbus register 41172, web interface:
+# Min., 50 %, 75 %, Max.).
+MIN_CHARGING_POWER_MAP = {
+    0: "minimum",
+    50: "percent_50",
+    75: "percent_75",
+    100: "maximum",
+}
+REVERSE_MIN_CHARGING_POWER_MAP = {v: k for k, v in MIN_CHARGING_POWER_MAP.items()}
 
 
 async def async_setup_entry(
@@ -58,8 +73,12 @@ async def async_setup_entry(
     data = entry.runtime_data
 
     def _entities(_wb: dict, device_info: DeviceInfo) -> list[SelectEntity]:
+        min_charge = KsemMinChargingPowerSelect(entry.entry_id, data, device_info)
+        # The charge mode WebSocket pushes its value into it
+        data.quota_entities["mincharge"] = min_charge
         return [
             KsemChargeModeSelect(entry.entry_id, data, device_info),
+            min_charge,
             KsemPhaseSwitchSelect(
                 entry.entry_id, data.client, data.wallbox, device_info
             ),
@@ -119,6 +138,61 @@ class KsemPhaseSwitchSelect(KsemWallboxEntity, SelectEntity):
         self.async_write_ha_state()
 
 
+class KsemMinChargingPowerSelect(KsemWallboxEntity, SelectEntity):
+    """Minimum charging power of the Solar Plus mode.
+
+    Was a number entity with steps of 25 %, which allowed 25 %, a value the
+    KSEM does not offer. The value comes from the charge mode WebSocket.
+    """
+
+    _attr_translation_key = "min_charging_power"
+
+    def __init__(self, entry_id: str, data: KsemData, device_info: DeviceInfo) -> None:
+        # Same unique ID as the old number entity
+        super().__init__(
+            data.wallbox, device_info, f"{entry_id}_ksem_mincharginpowerquota"
+        )
+        self._attr_options = list(MIN_CHARGING_POWER_MAP.values())
+        self._client = data.client
+        self._value: int | None = None
+        self.update_value(data.client.last_chargemode.get("mincharginpowerquota"))
+
+    @property
+    def available(self) -> bool:
+        if not super().available:
+            return False
+        wb = first_evse_from_coordinator(self.coordinator)
+        return bool(wb and wb.get("available", True))
+
+    @property
+    def current_option(self) -> str | None:
+        if self._value is None:
+            return None
+        return MIN_CHARGING_POWER_MAP.get(self._value)
+
+    @ksem_command
+    async def async_select_option(self, option: str) -> None:
+        value = REVERSE_MIN_CHARGING_POWER_MAP[option]
+        # Refused with ChargeModeUnknown while the charge mode is not known
+        await self._client.set_charge_mode(mincharginpowerquota=value)
+        self._value = value
+        self.async_write_ha_state()
+
+    def update_value(self, value: Any) -> None:
+        """Take a value from the WebSocket."""
+        if value is None:
+            return
+        self._value = int(value)
+        if self._value not in MIN_CHARGING_POWER_MAP:
+            _LOGGER.warning(
+                "Minimum charging power %s %% from the KSEM is none of %s",
+                self._value,
+                list(MIN_CHARGING_POWER_MAP),
+            )
+        if self.hass:  # WebSocket may deliver before the entity is added
+            self.async_write_ha_state()
+
+
 class KsemChargeModeSelect(KsemWallboxEntity, SelectEntity):
     """Charge mode (only one wallbox), pushed by the KSEM over a WebSocket.
 
@@ -135,6 +209,8 @@ class KsemChargeModeSelect(KsemWallboxEntity, SelectEntity):
         self._client = data.client
         self._api_mode: str | None = None
         self._ws_task: asyncio.Task | None = None
+        # Unknown modes already logged (e.g. Time Mode): warn once each
+        self._unknown_modes: set[str] = set()
 
     @property
     def current_option(self) -> str | None:
@@ -177,6 +253,14 @@ class KsemChargeModeSelect(KsemWallboxEntity, SelectEntity):
         mode = msg_data.get("mode")
         if mode and mode != self._api_mode:
             _LOGGER.debug("Charge mode from WebSocket: %s", mode)
+            if mode not in MODE_MAP and mode not in self._unknown_modes:
+                self._unknown_modes.add(mode)
+                _LOGGER.warning(
+                    "Charge mode %r from the KSEM is unknown and shows as "
+                    "unknown (Time Mode?); please report it with the active "
+                    "mode in the KSEM web interface",
+                    mode,
+                )
             self._api_mode = mode
             self.async_write_ha_state()
 

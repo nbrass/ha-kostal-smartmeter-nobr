@@ -53,20 +53,12 @@ rules:
   discovery-update-info: done
   discovery: done
   docs-data-update: done
-  docs-examples:
-    status: todo
-    comment: No automation examples in the README yet.
+  docs-examples: done
   docs-known-limitations: done
-  docs-supported-devices:
-    status: todo
-    comment: The README does not list supported KSEM and ENECTOR models yet.
+  docs-supported-devices: done
   docs-supported-functions: done
-  docs-troubleshooting:
-    status: todo
-    comment: No troubleshooting section in the README yet.
-  docs-use-cases:
-    status: todo
-    comment: No use cases in the README yet.
+  docs-troubleshooting: done
+  docs-use-cases: done
   dynamic-devices:
     status: todo
     comment: >-

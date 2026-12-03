@@ -7,10 +7,10 @@
     'area_id': None,
     'capabilities': dict({
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
-        'Lock Mode',
-        'Power Mode',
-        'Solar Pure Mode',
-        'Solar Plus Mode',
+        'lock',
+        'power',
+        'solar_pure',
+        'solar_plus',
       ]),
     }),
     'config_entry_id': <ANY>,
@@ -48,14 +48,77 @@
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Charge mode',
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
-        'Lock Mode',
-        'Power Mode',
-        'Solar Pure Mode',
-        'Solar Plus Mode',
+        'lock',
+        'power',
+        'solar_pure',
+        'solar_plus',
       ]),
     }),
     'context': <ANY>,
     'entity_id': 'select.wallbox_charge_mode',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_all_selects[select.wallbox_min_charging_power-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'minimum',
+        'percent_50',
+        'percent_75',
+        'maximum',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'select',
+    'entity_category': None,
+    'entity_id': 'select.wallbox_min_charging_power',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Min charging power',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Min charging power',
+    'platform': 'ksemnobr',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'min_charging_power',
+    'unique_id': '01JKSEMTESTENTRY000000000_ksem_mincharginpowerquota',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_all_selects[select.wallbox_min_charging_power-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Min charging power',
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'minimum',
+        'percent_50',
+        'percent_75',
+        'maximum',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.wallbox_min_charging_power',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
@@ -70,9 +133,9 @@
     'area_id': None,
     'capabilities': dict({
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
-        '3 Phases',
-        '1 Phase',
-        'Automatic',
+        'three_phases',
+        'one_phase',
+        'automatic',
       ]),
     }),
     'config_entry_id': <ANY>,
@@ -110,9 +173,9 @@
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Phase switching',
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
-        '3 Phases',
-        '1 Phase',
-        'Automatic',
+        'three_phases',
+        'one_phase',
+        'automatic',
       ]),
     }),
     'context': <ANY>,
@@ -120,6 +183,6 @@
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
-    'state': 'Automatic',
+    'state': 'automatic',
   })
 # ---

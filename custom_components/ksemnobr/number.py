@@ -1,4 +1,8 @@
-"""Quotas of the Solar Plus charge mode."""
+"""PV power quota of the Solar Plus charge mode.
+
+The minimum charging power is a select (see select.py): the KSEM only
+accepts four steps.
+"""
 
 from __future__ import annotations
 
@@ -28,7 +32,6 @@ async def async_setup_entry(
     data = entry.runtime_data
 
     def _entities(_wb: dict, device_info: DeviceInfo) -> list[KsemQuotaNumber]:
-        last = data.client.last_chargemode
         min_pv = KsemQuotaNumber(
             data.wallbox,
             data.client,
@@ -36,22 +39,13 @@ async def async_setup_entry(
             f"{entry.entry_id}_ksem_minpvpowerquota",
             key="minpvpowerquota",
             translation_key="min_pv_power",
+            # 0-100 % in steps of 10 (Modbus register 41170)
             step=10,
-            initial=last.get("minpvpowerquota"),
+            initial=data.client.last_chargemode.get("minpvpowerquota"),
         )
-        min_charge = KsemQuotaNumber(
-            data.wallbox,
-            data.client,
-            device_info,
-            f"{entry.entry_id}_ksem_mincharginpowerquota",
-            key="mincharginpowerquota",
-            translation_key="min_charging_power",
-            step=25,
-            initial=last.get("mincharginpowerquota"),
-        )
-        # select.py pushes WebSocket updates into these
-        data.quota_entities.update({"minpv": min_pv, "mincharge": min_charge})
-        return [min_pv, min_charge]
+        # select.py pushes WebSocket updates into it
+        data.quota_entities["minpv"] = min_pv
+        return [min_pv]
 
     setup_wallbox_entities(entry, _entities, async_add_entities)
 

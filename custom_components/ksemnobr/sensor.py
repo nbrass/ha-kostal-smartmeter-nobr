@@ -33,6 +33,7 @@ from .coordinator import (
 from .entity import KsemEntity, KsemWallboxEntity
 from .helper import (
     first_evse_from_coordinator,
+    modbus_device_info,
     parse_wallbox_state,
     setup_wallbox_entities,
 )
@@ -133,15 +134,10 @@ async def async_setup_entry(
         for description in SMARTMETER_SENSORS
     ]
 
-    # Modbus values. Wallbox registers go to the wallbox device if it is known
-    # now; the device is part of the unique ID, so it must not change later.
-    for addr, spec in SENSOR_DEFINITIONS.items():
-        info = (
-            data.wallbox_device_info
-            if spec.get("device") == "wallbox" and data.wallbox_device_info
-            else data.device_info
-        )
-        entities.append(KsemObisModbusSensor(data.modbus, addr, spec, info))
+    entities.extend(
+        KsemObisModbusSensor(data.modbus, addr, spec, modbus_device_info(data, spec))
+        for addr, spec in SENSOR_DEFINITIONS.items()
+    )
 
     async_add_entities(entities)
 
@@ -328,6 +324,8 @@ class KsemObisModbusSensor(KsemEntity[KsemModbusCoordinator], SensorEntity):
         if placeholders:
             self._attr_translation_placeholders = placeholders
         self._attr_entity_registry_enabled_default = spec.get("enabled_default", True)
+        if category := spec.get("entity_category"):
+            self._attr_entity_category = EntityCategory(category)
 
         device_class = spec.get("device_class")
         if device_class == "enum":

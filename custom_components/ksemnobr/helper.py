@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import DOMAIN
 
 if TYPE_CHECKING:
-    from .coordinator import KsemConfigEntry
+    from .coordinator import KsemConfigEntry, KsemData
 
 
 def bearer_header(access_token: str) -> dict:
@@ -33,11 +33,19 @@ def first_evse_from_coordinator(coord) -> dict | None:
     return evses[0]  # fallback: the first one, even if offline
 
 
-def build_wallbox_device_info(wb: dict, smartmeter_serial: str | None) -> DeviceInfo:
+# DeviceInfo links the parent by its device ID since HA 2026; the identifier
+# tuple (via_device) stops working in HA 2027.8. Older releases only know that.
+_VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__annotations__
+
+
+def build_wallbox_device_info(
+    wb: dict, smartmeter_serial: str | None, meter_device_id: str | None = None
+) -> DeviceInfo:
     """Single source of truth for the wallbox device.
 
     All platforms must attach their wallbox entities to this device; building
     it in several places led to two different wallbox devices in the registry.
+    ``meter_device_id`` is the device registry ID of the meter, the parent.
     """
     uuid = wb.get("uuid")
     details = wb.get("details") or {}
@@ -49,7 +57,9 @@ def build_wallbox_device_info(wb: dict, smartmeter_serial: str | None) -> Device
         serial_number=details.get("serial") or uuid,
         sw_version=details.get("version") or None,
     )
-    if smartmeter_serial:
+    if _VIA_DEVICE_ID and meter_device_id:
+        info["via_device_id"] = meter_device_id
+    elif smartmeter_serial:
         info["via_device"] = (DOMAIN, smartmeter_serial)
     return info
 
@@ -60,8 +70,21 @@ def wallbox_device_info(entry: KsemConfigEntry) -> DeviceInfo | None:
     if data.wallbox_device_info is None:
         wb = first_evse_from_coordinator(data.wallbox)
         if wb:
-            data.wallbox_device_info = build_wallbox_device_info(wb, data.serial)
+            data.wallbox_device_info = build_wallbox_device_info(
+                wb, data.serial, data.meter_device_id
+            )
     return data.wallbox_device_info
+
+
+def modbus_device_info(data: KsemData, spec: dict) -> DeviceInfo:
+    """Device of a Modbus register.
+
+    Wallbox registers go to the wallbox device if it is known at setup; the
+    device is part of the unique ID, so it must not change later.
+    """
+    if spec.get("device") == "wallbox" and data.wallbox_device_info:
+        return data.wallbox_device_info
+    return data.device_info
 
 
 def setup_wallbox_entities(

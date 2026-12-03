@@ -59,9 +59,58 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "charging": {
+        "name": "Charging"
+      },
+      "vehicle_connected": {
+        "name": "Vehicle connected"
+      }
+    },
+    "number": {
+      "min_pv_power": {
+        "name": "Min PV power"
+      }
+    },
+    "select": {
+      "charge_mode": {
+        "name": "Charge mode",
+        "state": {
+          "lock": "Lock Mode",
+          "power": "Power Mode",
+          "solar_pure": "Solar Pure Mode",
+          "solar_plus": "Solar Plus Mode"
+        }
+      },
+      "min_charging_power": {
+        "name": "Min charging power",
+        "state": {
+          "minimum": "Minimum",
+          "percent_50": "50 %",
+          "percent_75": "75 %",
+          "maximum": "Maximum"
+        }
+      },
+      "phase_switching": {
+        "name": "Phase switching",
+        "state": {
+          "three_phases": "3 phases",
+          "one_phase": "1 phase",
+          "automatic": "Automatic"
+        }
+      }
+    },
     "sensor": {
       "active_charge_mode": {
-        "name": "Active charge mode"
+        "name": "Active charge mode",
+        "state": {
+          "none": "No comfort functions",
+          "lock": "Lock Mode",
+          "power": "Power Mode",
+          "solar_pure": "Solar Pure Mode",
+          "solar_plus": "Solar Plus Mode",
+          "time": "Time Mode"
+        }
       },
       "active_energy_export": {
         "name": "Active energy export"
@@ -126,6 +175,17 @@
       "charging_power_phase": {
         "name": "Charging power {phase}"
       },
+      "configured_charge_mode": {
+        "name": "Configured charge mode",
+        "state": {
+          "none": "No comfort functions",
+          "lock": "Lock Mode",
+          "power": "Power Mode",
+          "solar_pure": "Solar Pure Mode",
+          "solar_plus": "Solar Plus Mode",
+          "time": "Time Mode"
+        }
+      },
       "cpu_load": {
         "name": "CPU load"
       },
@@ -138,8 +198,30 @@
       "curtailment_active": {
         "name": "Curtailment active"
       },
+      "error_code": {
+        "name": "Error code"
+      },
       "evse_status": {
-        "name": "EVSE status"
+        "name": "EVSE status",
+        "state": {
+          "unknown": "Unknown",
+          "no_vehicle": "No vehicle",
+          "finished_charging_enabled": "Finished, charging enabled",
+          "finished_charging_disabled": "Finished, charging disabled",
+          "charging": "Charging",
+          "probing": "Probing",
+          "paused_control": "Paused (control)",
+          "paused_external": "Paused (external)",
+          "paused_manual": "Paused (manual)",
+          "paused_awaiting_charge": "Paused (awaiting charge start)",
+          "paused_awaiting_probing": "Paused (awaiting probing)",
+          "paused_lock_mode": "Paused (Lock Mode)",
+          "error_evse": "Error (wallbox)",
+          "error_communication": "Error (vehicle communication)",
+          "error_internal": "Error (internal)",
+          "paused": "Paused",
+          "error": "Error"
+        }
       },
       "flash_app_free": {
         "name": "Flash app free"
@@ -167,6 +249,12 @@
       },
       "home_consumption_from_pv": {
         "name": "Home consumption from PV"
+      },
+      "max_charging_current_limit_phase": {
+        "name": "Max charging current limit {phase}"
+      },
+      "maximum_supported_current": {
+        "name": "Maximum supported current"
       },
       "minimum_active_power_import": {
         "name": "Minimum active power import"
@@ -211,7 +299,17 @@
         "name": "Session duration"
       },
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "unknown": "Unknown",
+          "no_vehicle": "No vehicle",
+          "connected": "Connected",
+          "paused": "Paused",
+          "probing": "Probing",
+          "charging": "Charging",
+          "communication_error": "Communication error",
+          "service_mode": "Service mode"
+        }
       },
       "sum_battery_charge_discharge_dc": {
         "name": "Sum battery charge/discharge DC"
@@ -243,27 +341,21 @@
       "system_state_of_charge": {
         "name": "System state of charge"
       },
+      "time_mode_charge_mode": {
+        "name": "Time Mode charge mode",
+        "state": {
+          "none": "No comfort functions",
+          "lock": "Lock Mode",
+          "power": "Power Mode",
+          "solar_pure": "Solar Pure Mode",
+          "solar_plus": "Solar Plus Mode"
+        }
+      },
       "voltage_phase": {
         "name": "Voltage {phase}"
       },
       "wallbox_state": {
         "name": "State"
-      }
-    },
-    "select": {
-      "charge_mode": {
-        "name": "Charge mode"
-      },
-      "phase_switching": {
-        "name": "Phase switching"
-      }
-    },
-    "number": {
-      "min_pv_power": {
-        "name": "Min PV power"
-      },
-      "min_charging_power": {
-        "name": "Min charging power"
       }
     },
     "switch": {

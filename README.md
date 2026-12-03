@@ -8,10 +8,29 @@ Local integration of the **KOSTAL Smart Energy Meter (KSEM)** and a connected
 **KOSTAL ENECTOR** wallbox, using the KSEM's REST API, its WebSocket and
 Modbus TCP. No cloud.
 
+Typical uses: grid import/export and PV surplus in the energy dashboard, a
+notification when the car is plugged in, switching the charge mode from an
+automation (e.g. Solar Pure by day, Power Mode at night), pausing charging.
+
 This is a fork of [MeisterTR/ha-kostal-smartmeter](https://github.com/MeisterTR/ha-kostal-smartmeter)
 (via HenrikSte's `ksemhst` fork) with its own domain `ksemnobr`, so it can be
 installed next to the original. See the [CHANGELOG](CHANGELOG.md) for what
 changed.
+
+---
+
+## 🔌 Supported devices
+
+| Device | Notes |
+|---|---|
+| KOSTAL Smart Energy Meter **G2** (KSEM G2) | used during development |
+| KOSTAL Smart Energy Meter (first generation) | not tested; the Modbus registers are the same, the REST API may differ |
+| KOSTAL **ENECTOR AC 3.7/11** (G1) | connected to the KSEM via RS485; the charge modes need the KSEM activation code *KOSTAL Wallbox ENECTOR G1* |
+| KOSTAL **ENECTOR AC G2** | connected to the KSEM via LAN, added in the KSEM's device manager; no activation code needed |
+
+The wallbox is always read and controlled **through the KSEM**, never
+directly. The KSEM must control the wallbox; mixed control with a PLENTICORE
+G3 (MDC) is not supported by KOSTAL.
 
 ---
 
@@ -44,7 +63,8 @@ Otherwise: *Add integration → Kostal Smartmeter NoBr*.
 | Host | IP address or host name of the KSEM, e.g. `192.168.1.60` |
 | Password | Password of the KSEM web interface (user `admin`) |
 
-Modbus TCP must be enabled on the KSEM (port 502, unit 1).
+Modbus TCP must be enabled on the KSEM: *Modbus settings → Modbus TCP →
+Slave* on, **encryption (TLS) off** (port 502, unit 1).
 
 - **IP address changed:** a discovered KSEM is followed automatically.
   Otherwise use *⋮ → Reconfigure* on the integration.
@@ -73,9 +93,9 @@ quotas are pushed by the KSEM over a WebSocket.
 
 Values most users don't need are created **disabled**; enable them on the
 device page: per-phase values of the meter, reactive and apparent power and
-energy, power factor, frequency, CPU/memory of the KSEM, the Modbus charge
-mode code, the inverter control value sum and the REST per-phase charging
-power.
+energy, power factor, frequency, CPU/memory of the KSEM, the active charge
+mode, the Time Mode slot mode, the inverter control value sum, the REST
+per-phase charging power and the current limits of the wallbox.
 
 | Entity | Source | Notes |
 |---|---|---|
@@ -83,25 +103,44 @@ power.
 | `sensor.smartmeter_active_energy_import` / `_export` (and per phase) | Modbus | `total_increasing`, usable in the energy dashboard |
 | `sensor.smartmeter_sum_*`, `sensor.smartmeter_grid_power_total`, `sensor.smartmeter_system_state_of_charge` | Modbus | KOSTAL "sum" registers |
 | `sensor.smartmeter_cpu_load`, `_cpu_temperature`, memory | REST, 30 s | diagnostic |
+| `binary_sensor.wallbox_vehicle_connected` | Modbus | on while a vehicle is plugged in (EVSE status not "no vehicle") |
+| `binary_sensor.wallbox_charging` | Modbus | on while the vehicle charges (EVSE status "charging") |
+| `sensor.wallbox_evse_status` | Modbus | enum, register 49200: `no_vehicle`, `charging`, `probing`, `paused_control`, `paused_manual`, `paused_lock_mode`, `finished_charging_enabled`, `error_communication`, … |
+| `sensor.wallbox_status` | Modbus | enum, register 49206: `no_vehicle`, `connected`, `paused`, `probing`, `charging`, `communication_error`, `service_mode`, `unknown` |
+| `sensor.wallbox_error_code` | Modbus | diagnostic, event ID of the wallbox, `0` = no error (see [Troubleshooting](#-troubleshooting)) |
+| `sensor.wallbox_configured_charge_mode` | Modbus | enum: `lock`, `power`, `solar_pure`, `solar_plus`, `time`, `none` (no comfort functions) |
 | `sensor.wallbox_state` | REST | e.g. `Connected`, `Charging`; sub-state as attribute |
-| `sensor.wallbox_status`, `sensor.wallbox_evse_status` | Modbus | enum (registers 49206, 49200) |
 | `sensor.wallbox_charging_power`, `_charged_energy`, `_session_duration`, charging current per phase | Modbus | |
 | `sensor.wallbox_available_charging_power`, `sensor.wallbox_charging_power_l1/l2/l3` | REST | curtailment details as attributes |
-| `select.wallbox_charge_mode` | WebSocket / REST | Lock, Power, Solar Pure, Solar Plus mode |
-| `select.wallbox_phase_switching` | REST | 1 phase, 3 phases, automatic (the KSEM takes up to 3 min to switch) |
-| `number.wallbox_min_pv_power`, `number.wallbox_min_charging_power` | WebSocket / REST | quotas of the Solar Plus mode, % |
+| `select.wallbox_charge_mode` | WebSocket / REST | `lock`, `power`, `solar_pure`, `solar_plus` (shown as Lock/Power/Solar Pure/Solar Plus Mode) |
+| `select.wallbox_min_charging_power` | WebSocket / REST | Solar Plus mode: `minimum`, `percent_50`, `percent_75`, `maximum` of the vehicle's charging power (the only steps the KSEM offers) |
+| `number.wallbox_min_pv_power` | WebSocket / REST | Solar Plus mode: share of PV power before charging starts, 0–100 % in steps of 10 |
+| `select.wallbox_phase_switching` | REST | `three_phases`, `one_phase`, `automatic` |
 | `switch.wallbox_pause_charging`, `switch.wallbox_battery_usage_during_pv` | REST | |
+
+Enum states and select options are keys (as above) that automations use;
+the UI shows them translated.
 
 The charge mode and the quotas are only sent by the KSEM when they change.
 Until the first message after a (re)start they are unknown, and changing a
 quota is refused, so the integration never overwrites the charge mode with a
 guess.
 
+**Phase switching** interrupts charging for about 3 minutes; the select shows
+the new value meanwhile. KOSTAL warns that some vehicles do not support a
+phase switch while charging (risk of damage): ask the vehicle maker before
+using `automatic`.
+
 ### Not verified on a device
 
 - The REST value `EvChargingPower` is documented in mW (see [api.md](api.md));
-  the per-phase charging power sensors report it as W.
+  the per-phase charging power sensors report it as W. (The Modbus charging
+  power, register 49246, is documented in mW and converted to W.)
 - *Pause charging* is detected by `Paused` in the raw wallbox state.
+- The e-mobility registers 41168/41169 (configured charge mode) are read on
+  port 502; the documentation marks them read/write, writing needs TLS.
+- That the error code register (49202) carries the event IDs of the ENECTOR
+  manual.
 
 Reports with real values are welcome.
 
@@ -113,10 +152,94 @@ wallbox UUIDs are removed.
 
 ### Known limitations
 
-- Only the first wallbox the KSEM lists gets entities.
+- Only the first wallbox the KSEM lists gets entities. Its Modbus values are
+  read from the first dynamic register block (49152): the KSEM places a new
+  block at the lowest free address and keeps blocks of offline devices, so
+  with a second or replaced wallbox (or after *Defragment* in the Modbus
+  mapping) the block may belong to another wallbox.
+- *Time Mode* can't be selected: the value the KSEM sends for it is not
+  documented. While it is active the charge mode select is unknown (with a
+  warning in the log); `sensor.wallbox_configured_charge_mode` shows `time`.
+- Modbus with TLS (port 802) is not supported.
 - Discovery uses the KSEM's SHIP announcement (`_ship._tcp`, model
   `KSEM*`); the number in it is taken as the serial. Seen on a KSEM G2.
 - The charge mode is unknown after a restart until the KSEM sends it.
+
+---
+
+## 💡 Examples
+
+Notification when the car is plugged in, with the current charge mode:
+
+```yaml
+alias: Car plugged in
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.wallbox_vehicle_connected
+    from: "off"
+    to: "on"
+actions:
+  - action: notify.mobile_app_my_phone
+    data:
+      title: Car plugged in
+      message: >-
+        Charge mode: {{ states('sensor.wallbox_configured_charge_mode') }}
+mode: single
+```
+
+Solar charging by day, full power at night:
+
+```yaml
+alias: Wallbox charge mode by time of day
+triggers:
+  - trigger: time
+    at: "07:00:00"
+    id: day
+  - trigger: time
+    at: "20:00:00"
+    id: night
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.wallbox_charge_mode
+    data:
+      option: "{{ 'solar_pure' if trigger.id == 'day' else 'power' }}"
+mode: single
+```
+
+The KSEM's own *Time Mode* does the same without Home Assistant; while it is
+active the charge mode can't be changed by the optional wallbox button.
+
+---
+
+## 🩺 Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| All Modbus entities unavailable, REST entities fine | Modbus TCP slave off, or encryption (TLS) on: with TLS the KSEM only answers on port 802. *Modbus settings → Modbus TCP*. |
+| Setup fails with "invalid authentication" | Password of the KSEM web interface (user `admin`). |
+| Wallbox Modbus values zero, missing or of another wallbox | See the dynamic register block under *Known limitations*; check *Modbus settings → Modbus mapping → Dynamic*: the wallbox must start at 49152. |
+| `sensor.wallbox_status` is `no_vehicle` | Not an error: the KSEM documentation calls it "Offline", meaning no vehicle is connected. |
+| Charge mode select unknown | Right after a restart until the KSEM sends the mode, or *Time Mode* is active (see the log). |
+| Lock Mode can't be lifted | KOSTAL: restart the wallbox with its circuit breaker. |
+| Red LED of the wallbox blinks | Unplug, wait about 20 s, plug in again; let an overheated wallbox cool down. |
+
+`sensor.wallbox_error_code` shows the event ID of the wallbox (ENECTOR
+manual, chapter *Troubleshooting*); `0` means no error:
+
+| Event ID | Meaning |
+|---|---|
+| 2005, 2009 | Vehicle not compatible |
+| 2010, 2011, 2050–2052, 2414, 2415, 2426 | Restart charging (2011 "CP EV out of signaled duty range": raise the minimum charging current in the KSEM's wallbox settings, 6–16 A) |
+| 2100, 2101 | Plug the cable in again or try another cable |
+| 2300–2305 | Check the AC grid connection |
+| 450, 2001 | Check the installation |
+| 2323 | Check the configuration (DIP switches) |
+| 13, 21–23, 25, 2416, 2417, 2421, 2422 | Contact the KOSTAL service |
+| 2, 14–19, 32, 1300, 2008, 33072, 33296 | No action; contact support if it persists |
+
+If that does not help, download the diagnostics (see above) and open an
+issue.
 
 ---
 

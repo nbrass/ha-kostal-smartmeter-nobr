@@ -10,13 +10,17 @@ _LOGGER = logging.getLogger(__name__)
 
 REGISTER_SIZE = {"uint16": 1, "int16": 1, "uint32": 2, "int32": 2, "uint64": 4}
 
+# Modbus allows at most 125 registers per read request
+MAX_BLOCK_WORDS = 125
+
 
 def group_register_blocks(sensor_defs, merge_contiguous=False):
     """Group addresses into blocks that are read in one request each.
 
-    Only directly adjacent registers may share a block: the decoder walks the
-    block without gaps. (The old max_gap=2 variant skipped gaps when counting
-    and shifted every value after one.)
+    Only directly adjacent registers may share a block: the KSEM answers a
+    request that touches an unspecified register with ILLEGAL_DATA_ADDRESS,
+    and the decoder walks the block without gaps. (The old max_gap=2 variant
+    skipped gaps when counting and shifted every value after one.)
     """
     blocks = []
     block = []
@@ -24,7 +28,12 @@ def group_register_blocks(sensor_defs, merge_contiguous=False):
 
     for addr in sorted(sensor_defs):
         reg_size = REGISTER_SIZE[sensor_defs[addr]["type"]]
-        if last_end is not None and merge_contiguous and addr == last_end + 1:
+        if (
+            last_end is not None
+            and merge_contiguous
+            and addr == last_end + 1
+            and sum(size for _, size in block) + reg_size <= MAX_BLOCK_WORDS
+        ):
             block.append((addr, reg_size))
         else:
             if block:
@@ -34,7 +43,7 @@ def group_register_blocks(sensor_defs, merge_contiguous=False):
     if block:
         blocks.append(block)
 
-    _LOGGER.debug("Gruppierte Modbus-Registerblöcke: %s", blocks)
+    _LOGGER.debug("Modbus register blocks: %s", blocks)
     return blocks
 
 
@@ -55,9 +64,11 @@ def decode_registers(regs, dtype: str) -> int:
     return value
 
 
-# One request per value, as in all releases so far. merge_contiguous=True
-# would cut the requests from ~80 to ~20 per cycle but is untested on a KSEM.
-BLOCKS = group_register_blocks(SENSOR_DEFINITIONS, merge_contiguous=False)
+# Adjacent registers are read together: about 30 instead of about 90
+# requests per cycle, and the values of one block are from the same moment.
+# The KSEM documentation allows this ("Interface Description Modbus", 2.2);
+# a block it refuses anyway is read value by value from then on.
+BLOCKS = group_register_blocks(SENSOR_DEFINITIONS, merge_contiguous=True)
 
 
 class KsemModbusClient:
@@ -67,6 +78,9 @@ class KsemModbusClient:
         self.unit_id = unit_id
         self._client: AsyncModbusTcpClient | None = None
         self._unit_kwarg: str | None = None
+        # Start addresses of merged blocks the KSEM refused: read value by
+        # value from then on
+        self._split: set[int] = set()
 
     async def connect(self):
         if self._client and self._client.connected:
@@ -75,9 +89,7 @@ class KsemModbusClient:
         self._client = AsyncModbusTcpClient(self.host, port=self.port, timeout=5)
         if not await self._client.connect():
             self._client = None
-            raise ConnectionError(
-                f"Modbus TCP {self.host}:{self.port} nicht erreichbar"
-            )
+            raise ConnectionError(f"Modbus TCP {self.host}:{self.port} not reachable")
         # pymodbus renamed the unit argument: unit (2.x) -> slave (3.x)
         # -> device_id (3.10+). Pick the one this version understands.
         params = inspect.signature(self._client.read_holding_registers).parameters
@@ -86,7 +98,7 @@ class KsemModbusClient:
             None,
         )
         _LOGGER.debug(
-            "Modbus TCP verbunden mit %s:%s (Unit %s via %s)",
+            "Modbus TCP connected to %s:%s (unit %s via %s)",
             self.host,
             self.port,
             self.unit_id,
@@ -101,7 +113,7 @@ class KsemModbusClient:
             if inspect.isawaitable(res):
                 await res
             self._client = None
-            _LOGGER.debug("Modbus TCP Verbindung getrennt")
+            _LOGGER.debug("Modbus TCP disconnected")
 
     async def _read_block(self, start: int, count: int):
         kwargs = {"count": count}
@@ -117,45 +129,62 @@ class KsemModbusClient:
         """
         await self.connect()
 
-        data = {}
-        for block in BLOCKS:
-            start = block[0][0]
-            total_words = sum(size for _, size in block)
-            try:
-                result = await self._read_block(start, total_words)
-            except (ModbusException, OSError) as err:  # connection lost: stop cycle
-                _LOGGER.debug("Modbus-Lesefehler bei %s: %s", start, err)
-                await self.disconnect()
-                break
-
-            if result is None or result.isError():
-                # Single block refused (e.g. register not supported): skip it
-                _LOGGER.debug(
-                    "Modbus-Fehler beim Lesen von %s-%s: %s",
-                    start,
-                    start + total_words - 1,
-                    result,
-                )
-                continue
-
-            registers = getattr(result, "registers", None) or []
-            if len(registers) < total_words:
-                _LOGGER.debug(
-                    "Zu wenig Register erhalten (%s/%s) für Block %s",
-                    len(registers),
-                    total_words,
-                    start,
-                )
-                continue
-
-            offset = 0
-            for addr, size in block:
-                spec = SENSOR_DEFINITIONS[addr]
-                val = decode_registers(registers[offset : offset + size], spec["type"])
-                data[addr] = val * spec.get("scale", 1)
-                offset += size
+        data: dict[int, float] = {}
+        try:
+            for block in BLOCKS:
+                if block[0][0] in self._split:
+                    for item in block:
+                        await self._read_into(data, [item])
+                elif not await self._read_into(data, block) and len(block) > 1:
+                    _LOGGER.debug(
+                        "Block %s refused, reading its values one by one",
+                        block[0][0],
+                    )
+                    self._split.add(block[0][0])
+                    for item in block:
+                        await self._read_into(data, [item])
+        except (ModbusException, OSError) as err:  # connection lost: stop cycle
+            _LOGGER.debug("Modbus read failed: %s", err)
+            await self.disconnect()
 
         if not data:
-            raise ConnectionError("Keine Modbus-Register gelesen")
-        _LOGGER.debug("Alle Modbus-Daten gelesen: %s", data)
+            raise ConnectionError("No Modbus register could be read")
+        _LOGGER.debug("Modbus data: %s", data)
         return data
+
+    async def _read_into(self, data: dict, block: list[tuple[int, int]]) -> bool:
+        """Read one block into ``data``; False if the KSEM refused it.
+
+        Connection errors propagate and end the cycle.
+        """
+        start = block[0][0]
+        total_words = sum(size for _, size in block)
+        result = await self._read_block(start, total_words)
+
+        if result is None or result.isError():
+            # Not supported (e.g. no wallbox, older firmware): skip it
+            _LOGGER.debug(
+                "Modbus error reading %s-%s: %s",
+                start,
+                start + total_words - 1,
+                result,
+            )
+            return False
+
+        registers = getattr(result, "registers", None) or []
+        if len(registers) < total_words:
+            _LOGGER.debug(
+                "Too few registers (%s/%s) for block %s",
+                len(registers),
+                total_words,
+                start,
+            )
+            return False
+
+        offset = 0
+        for addr, size in block:
+            spec = SENSOR_DEFINITIONS[addr]
+            val = decode_registers(registers[offset : offset + size], spec["type"])
+            data[addr] = val * spec.get("scale", 1)
+            offset += size
+        return True

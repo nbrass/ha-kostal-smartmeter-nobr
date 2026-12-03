@@ -1,9 +1,11 @@
 """Pure helpers."""
 
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
+from custom_components.ksemnobr import helper
 from custom_components.ksemnobr.helper import (
     bearer_header,
     build_wallbox_device_info,
@@ -85,3 +87,19 @@ def test_wallbox_device_info_fallbacks() -> None:
     assert info["serial_number"] == "u"
     assert info["sw_version"] is None
     assert "via_device" not in info
+    assert "via_device_id" not in info
+
+
+def test_wallbox_device_info_parent_by_device_id() -> None:
+    """Current HA: parent by device ID (via_device ends with HA 2027.8)."""
+    info = build_wallbox_device_info({"uuid": "u"}, "S1", "meter-device-id")
+    assert info["via_device_id"] == "meter-device-id"
+    assert "via_device" not in info
+
+
+def test_wallbox_device_info_parent_old_ha() -> None:
+    """HA releases without via_device_id in DeviceInfo get the identifier."""
+    with patch.object(helper, "_VIA_DEVICE_ID", False):
+        info = build_wallbox_device_info({"uuid": "u"}, "S1", "meter-device-id")
+    assert info["via_device"] == (DOMAIN, "S1")
+    assert "via_device_id" not in info

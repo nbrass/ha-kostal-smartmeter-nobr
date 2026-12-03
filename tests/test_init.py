@@ -230,9 +230,10 @@ async def test_system_without_wallbox(
             entity_registry, init_integration.entry_id
         )
     }
-    assert domains == {"sensor"}
+    assert domains == {"binary_sensor", "sensor"}
     # Wallbox registers stay on the meter instead of a missing device
     assert hass.states.get("sensor.smartmeter_charging_power") is not None
+    assert hass.states.get("binary_sensor.smartmeter_vehicle_connected") is not None
     assert hass.states.get("sensor.wallbox_state") is None
 
 

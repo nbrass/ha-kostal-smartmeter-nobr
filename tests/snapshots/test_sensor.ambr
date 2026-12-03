@@ -5,7 +5,16 @@
       None,
     ]),
     'area_id': None,
-    'capabilities': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'none',
+        'lock',
+        'power',
+        'solar_pure',
+        'solar_plus',
+        'time',
+      ]),
+    }),
     'config_entry_id': <ANY>,
     'config_subentry_id': <ANY>,
     'device_class': None,
@@ -24,7 +33,7 @@
     'object_id_base': 'Active charge mode',
     'options': dict({
     }),
-    'original_device_class': None,
+    'original_device_class': <SensorDeviceClass.ENUM: 'enum'>,
     'original_icon': None,
     'original_name': 'Active charge mode',
     'platform': 'ksemnobr',
@@ -39,14 +48,23 @@
 # name: test_all_sensors[sensor.smartmeter_active_charge_mode-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Smartmeter Active charge mode',
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'none',
+        'lock',
+        'power',
+        'solar_pure',
+        'solar_plus',
+        'time',
+      ]),
     }),
     'context': <ANY>,
     'entity_id': 'sensor.smartmeter_active_charge_mode',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
-    'state': '177.0',
+    'state': 'solar_plus',
   })
 # ---
 # name: test_all_sensors[sensor.smartmeter_active_energy_export-entry]
@@ -5311,6 +5329,124 @@
     'state': '2300',
   })
 # ---
+# name: test_all_sensors[sensor.wallbox_configured_charge_mode-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'none',
+        'lock',
+        'power',
+        'solar_pure',
+        'solar_plus',
+        'time',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.wallbox_configured_charge_mode',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Configured charge mode',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.ENUM: 'enum'>,
+    'original_icon': None,
+    'original_name': 'Configured charge mode',
+    'platform': 'ksemnobr',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'configured_charge_mode',
+    'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_41168',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_configured_charge_mode-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Configured charge mode',
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'none',
+        'lock',
+        'power',
+        'solar_pure',
+        'solar_plus',
+        'time',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_configured_charge_mode',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'solar_plus',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_error_code-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_error_code',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Error code',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Error code',
+    'platform': 'ksemnobr',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'error_code',
+    'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49202',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_error_code-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Error code',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_error_code',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '0',
+  })
+# ---
 # name: test_all_sensors[sensor.wallbox_evse_status-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
@@ -5319,23 +5455,23 @@
     'area_id': None,
     'capabilities': dict({
       <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
-        'Unknown',
-        'Offline',
-        'Finished, charging enabled',
-        'Finished, charging disabled',
-        'Charging',
-        'Probing',
-        'Paused (control algorithm)',
-        'Paused (external)',
-        'Paused (manual)',
-        'Paused (awaiting charge start)',
-        'Paused (awaiting probing start)',
-        'Paused (lock mode)',
-        'Error (EVSE)',
-        'Error (communication)',
-        'Error (internal)',
-        'Paused',
-        'Error',
+        'unknown',
+        'no_vehicle',
+        'finished_charging_enabled',
+        'finished_charging_disabled',
+        'charging',
+        'probing',
+        'paused_control',
+        'paused_external',
+        'paused_manual',
+        'paused_awaiting_charge',
+        'paused_awaiting_probing',
+        'paused_lock_mode',
+        'error_evse',
+        'error_communication',
+        'error_internal',
+        'paused',
+        'error',
       ]),
     }),
     'config_entry_id': <ANY>,
@@ -5374,23 +5510,23 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox EVSE status',
       <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
-        'Unknown',
-        'Offline',
-        'Finished, charging enabled',
-        'Finished, charging disabled',
-        'Charging',
-        'Probing',
-        'Paused (control algorithm)',
-        'Paused (external)',
-        'Paused (manual)',
-        'Paused (awaiting charge start)',
-        'Paused (awaiting probing start)',
-        'Paused (lock mode)',
-        'Error (EVSE)',
-        'Error (communication)',
-        'Error (internal)',
-        'Paused',
-        'Error',
+        'unknown',
+        'no_vehicle',
+        'finished_charging_enabled',
+        'finished_charging_disabled',
+        'charging',
+        'probing',
+        'paused_control',
+        'paused_external',
+        'paused_manual',
+        'paused_awaiting_charge',
+        'paused_awaiting_probing',
+        'paused_lock_mode',
+        'error_evse',
+        'error_communication',
+        'error_internal',
+        'paused',
+        'error',
       ]),
     }),
     'context': <ANY>,
@@ -5398,7 +5534,239 @@
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
-    'state': 'Finished, charging enabled',
+    'state': 'finished_charging_enabled',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_max_charging_current_limit_l1-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_max_charging_current_limit_l1',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Max charging current limit L1',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.CURRENT: 'current'>,
+    'original_icon': None,
+    'original_name': 'Max charging current limit L1',
+    'platform': 'ksemnobr',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'max_charging_current_limit_phase',
+    'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49224',
+    'unit_of_measurement': 'A',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_max_charging_current_limit_l1-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'current',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Max charging current limit L1',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'A',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_max_charging_current_limit_l1',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '16.0',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_max_charging_current_limit_l2-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_max_charging_current_limit_l2',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Max charging current limit L2',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.CURRENT: 'current'>,
+    'original_icon': None,
+    'original_name': 'Max charging current limit L2',
+    'platform': 'ksemnobr',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'max_charging_current_limit_phase',
+    'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49226',
+    'unit_of_measurement': 'A',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_max_charging_current_limit_l2-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'current',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Max charging current limit L2',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'A',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_max_charging_current_limit_l2',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '16.0',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_max_charging_current_limit_l3-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_max_charging_current_limit_l3',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Max charging current limit L3',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.CURRENT: 'current'>,
+    'original_icon': None,
+    'original_name': 'Max charging current limit L3',
+    'platform': 'ksemnobr',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'max_charging_current_limit_phase',
+    'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49228',
+    'unit_of_measurement': 'A',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_max_charging_current_limit_l3-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'current',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Max charging current limit L3',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'A',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_max_charging_current_limit_l3',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '16.0',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_maximum_supported_current-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_maximum_supported_current',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Maximum supported current',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.CURRENT: 'current'>,
+    'original_icon': None,
+    'original_name': 'Maximum supported current',
+    'platform': 'ksemnobr',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'maximum_supported_current',
+    'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_49216',
+    'unit_of_measurement': 'A',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_maximum_supported_current-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'current',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Maximum supported current',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'A',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_maximum_supported_current',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '16.0',
   })
 # ---
 # name: test_all_sensors[sensor.wallbox_session_duration-entry]
@@ -5519,14 +5887,14 @@
     'area_id': None,
     'capabilities': dict({
       <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
-        'Unknown',
-        'Offline',
-        'Connected',
-        'Paused',
-        'Probing',
-        'Charging',
-        'Communication Error',
-        'Service Mode',
+        'unknown',
+        'no_vehicle',
+        'connected',
+        'paused',
+        'probing',
+        'charging',
+        'communication_error',
+        'service_mode',
       ]),
     }),
     'config_entry_id': <ANY>,
@@ -5565,14 +5933,14 @@
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Status',
       <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
-        'Unknown',
-        'Offline',
-        'Connected',
-        'Paused',
-        'Probing',
-        'Charging',
-        'Communication Error',
-        'Service Mode',
+        'unknown',
+        'no_vehicle',
+        'connected',
+        'paused',
+        'probing',
+        'charging',
+        'communication_error',
+        'service_mode',
       ]),
     }),
     'context': <ANY>,
@@ -5580,6 +5948,72 @@
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
-    'state': 'Connected',
+    'state': 'connected',
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_time_mode_charge_mode-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'none',
+        'lock',
+        'power',
+        'solar_pure',
+        'solar_plus',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.wallbox_time_mode_charge_mode',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Time Mode charge mode',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.ENUM: 'enum'>,
+    'original_icon': None,
+    'original_name': 'Time Mode charge mode',
+    'platform': 'ksemnobr',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'time_mode_charge_mode',
+    'unique_id': 'wallbox-0b6bef8f-c578-4ab3-9ce2-a05418f7ca3_obis_41169',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_all_sensors[sensor.wallbox_time_mode_charge_mode-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Time Mode charge mode',
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'none',
+        'lock',
+        'power',
+        'solar_pure',
+        'solar_plus',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_time_mode_charge_mode',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'solar_pure',
   })
 # ---

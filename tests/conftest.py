@@ -39,7 +39,13 @@ BASE = f"http://{HOST}"
 SERIAL = "71234567"
 UUID = "0b6bef8f-c578-4ab3-9ce2-a05418f7ca3"
 ENTRY_ID = "01JKSEMTESTENTRY000000000"
-ALL_PLATFORMS = [Platform.SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SWITCH]
+ALL_PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 @pytest.fixture(autouse=True)

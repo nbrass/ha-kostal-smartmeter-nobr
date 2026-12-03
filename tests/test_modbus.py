@@ -69,9 +69,20 @@ def test_group_merge_contiguous() -> None:
     assert group_register_blocks({}, merge_contiguous=True) == []
 
 
+def test_group_max_block_size() -> None:
+    defs = {addr: {"type": "uint64"} for addr in range(0, 4 * 40, 4)}
+    blocks = group_register_blocks(defs, merge_contiguous=True)
+    assert [sum(size for _, size in b) for b in blocks] == [124, 36]
+
+
 def test_register_map_consistent() -> None:
-    """Every register is read alone, and no two registers overlap."""
-    assert len(BLOCKS) == len(SENSOR_DEFINITIONS)
+    """Adjacent registers share a request, no two registers overlap."""
+    assert [a for block in BLOCKS for a, _ in block] == sorted(SENSOR_DEFINITIONS)
+    assert len(BLOCKS) < len(SENSOR_DEFINITIONS) / 3
+    for block in BLOCKS:
+        for (addr, size), (nxt, _) in itertools.pairwise(block):
+            assert nxt == addr + size  # no gap inside a request
+        assert sum(size for _, size in block) <= modbus_helper.MAX_BLOCK_WORDS
     ends: list[tuple[int, int]] = []
     for addr, spec in sorted(SENSOR_DEFINITIONS.items()):
         size = modbus_helper.REGISTER_SIZE[spec["type"]]
@@ -223,6 +234,40 @@ async def test_merged_block_decoded(fake) -> None:
         data = await client.read_all()
     assert data == pytest.approx({0: 1.0, 2: -2, 4: 30})
     assert raw.reads == [(0, {"count": 5, "device_id": 1})]
+
+
+async def test_refused_block_read_one_by_one(fake) -> None:
+    """A merged block the KSEM refuses is read value by value from then on."""
+    client = KsemModbusClient("h")
+    await client.connect()
+    raw = FakeModbusClient.instances[0]
+    raw.answers = {
+        0: FakeResult([0, 10]),  # merged request at 0 shares its address
+        2: FakeResult(None, error=True),  # value 2 not supported
+        4: FakeResult([3]),
+    }
+    merged = group_register_blocks(SMALL_MAP, merge_contiguous=True)
+    with patch.object(modbus_helper, "BLOCKS", merged):
+        # First request (0, count 5) gets the two-register answer: too short
+        assert await client.read_all() == pytest.approx({0: 1.0, 4: 30})
+        assert [(a, k["count"]) for a, k in raw.reads] == [
+            (0, 5),
+            (0, 2),
+            (2, 2),
+            (4, 1),
+        ]
+        raw.reads.clear()
+        await client.read_all()
+    assert [(a, k["count"]) for a, k in raw.reads] == [(0, 2), (2, 2), (4, 1)]
+
+
+async def test_single_value_block_not_split(fake) -> None:
+    """A refused block of one value is only skipped."""
+    client = KsemModbusClient("h")
+    await client.connect()
+    FakeModbusClient.instances[0].answers = {2: FakeResult(None, error=True)}
+    await client.read_all()
+    assert client._split == set()
 
 
 async def test_no_result_skipped(fake) -> None:

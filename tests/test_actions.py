@@ -33,16 +33,26 @@ ACTIONS = [
     pytest.param(
         "select",
         "select_option",
-        {ATTR_ENTITY_ID: "select.wallbox_phase_switching", "option": "1 Phase"},
+        {ATTR_ENTITY_ID: "select.wallbox_phase_switching", "option": "one_phase"},
         "/api/e-mobility/config/phaseswitching",
         id="phases",
     ),
     pytest.param(
         "select",
         "select_option",
-        {ATTR_ENTITY_ID: "select.wallbox_charge_mode", "option": "Lock Mode"},
+        {ATTR_ENTITY_ID: "select.wallbox_charge_mode", "option": "lock"},
         "/api/e-mobility/config/chargemode",
         id="charge-mode",
+    ),
+    pytest.param(
+        "select",
+        "select_option",
+        {
+            ATTR_ENTITY_ID: "select.wallbox_min_charging_power",
+            "option": "percent_50",
+        },
+        "/api/e-mobility/config/chargemode",
+        id="min-charging-power",
     ),
     pytest.param(
         "number",

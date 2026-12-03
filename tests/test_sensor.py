@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
@@ -22,7 +23,7 @@ from custom_components.ksemnobr import sensor as sensor_platform
 from custom_components.ksemnobr.modbus_map import SENSOR_DEFINITIONS
 from custom_components.ksemnobr.sensor import SMARTMETER_SENSORS, modbus_translation
 
-from .conftest import BASE, DOMAIN, SERIAL, UUID
+from .conftest import ALL_PLATFORMS, BASE, DOMAIN, ENTRY_ID, SERIAL, UUID
 
 
 @pytest.fixture
@@ -156,7 +157,7 @@ async def test_enum_unmapped_code(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """An unknown code shows unknown instead of breaking the enum sensor."""
-    assert hass.states.get("sensor.wallbox_status").state == "Connected"
+    assert hass.states.get("sensor.wallbox_status").state == "connected"
     modbus_data[49206] = 99
     modbus_data[49200] = None
     await _refresh(hass, freezer)
@@ -180,22 +181,40 @@ async def test_missing_values_unknown(
     )
 
 
-async def test_old_version_sensor_removed(
+@pytest.mark.parametrize(
+    ("domain", "unique_id", "object_id"),
+    [
+        (SENSOR_DOMAIN, f"{SERIAL}_integration_version", "ksemnobr_version"),
+        (
+            NUMBER_DOMAIN,
+            f"{ENTRY_ID}_ksem_mincharginpowerquota",
+            "wallbox_min_charging_power",
+        ),
+    ],
+)
+async def test_old_entities_removed(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_ksem,
     mock_modbus,
     mock_websocket,
     entity_registry: er.EntityRegistry,
+    domain: str,
+    unique_id: str,
+    object_id: str,
 ) -> None:
-    """The "KSEMNOBR Version" sensor of earlier releases is removed."""
+    """Replaced entities of earlier releases are removed.
+
+    The version sensor duplicated the integration page; the min charging
+    power number is now a select.
+    """
     mock_config_entry.add_to_hass(hass)
     old = entity_registry.async_get_or_create(
-        SENSOR_DOMAIN,
+        domain,
         DOMAIN,
-        f"{SERIAL}_integration_version",
+        unique_id,
         config_entry=mock_config_entry,
-        suggested_object_id="ksemnobr_version",
+        suggested_object_id=object_id,
     )
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
@@ -226,6 +245,10 @@ async def test_disabled_by_default(
         "sensor.smartmeter_active_energy_import_l2",
         "sensor.smartmeter_power_factor",
         "sensor.wallbox_charging_power_l1",
+        "sensor.wallbox_maximum_supported_current",
+        "sensor.wallbox_max_charging_current_limit_l1",
+        "sensor.wallbox_time_mode_charge_mode",
+        "sensor.smartmeter_active_charge_mode",
     ):
         assert entity_id in disabled, entity_id
     for entity_id in (
@@ -236,11 +259,13 @@ async def test_disabled_by_default(
         "sensor.wallbox_charging_current_l1",
         "sensor.wallbox_state",
         "sensor.wallbox_available_charging_power",
+        "sensor.wallbox_error_code",
+        "sensor.wallbox_configured_charge_mode",
         "select.wallbox_charge_mode",
         "switch.wallbox_pause_charging",
     ):
         assert entity_id not in disabled, entity_id
-    assert len(disabled) == 58 + 8 + 3  # Modbus, device usage, phases
+    assert len(disabled) == 63 + 8 + 3  # Modbus, device usage, phases
 
 
 def test_every_name_translated() -> None:
@@ -259,14 +284,23 @@ def test_every_name_translated() -> None:
         name = en["entity"]["sensor"][key]["name"].format(**(placeholders or {}))
         assert name == spec["name"]
         assert key in de["entity"]["sensor"]
+        # Every state of an enum sensor has a name in both languages
+        for state in (spec.get("map") or {}).values():
+            for lang in (en, de):
+                assert state in lang["entity"]["sensor"][key]["state"], (key, state)
     for description in SMARTMETER_SENSORS:
         assert description.translation_key in de["entity"]["sensor"]
     assert de["entity"].keys() == en["entity"].keys()
     for platform, names in en["entity"].items():
         assert names.keys() == de["entity"][platform].keys(), platform
+        for key, entry in names.items():
+            assert entry.get("state", {}).keys() == (
+                de["entity"][platform][key].get("state", {}).keys()
+            ), key
     assert de["exceptions"].keys() == en["exceptions"].keys()
 
 
+@pytest.mark.parametrize("platforms", [ALL_PLATFORMS])
 async def test_unique_ids_stable(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
@@ -277,6 +311,7 @@ async def test_unique_ids_stable(
         "sensor.smartmeter_cpu_load": "71234567_cpuload",
         "sensor.smartmeter_active_power_import": "71234567_obis_0",
         "sensor.wallbox_status": f"wallbox-{UUID}_obis_49206",
+        "select.wallbox_min_charging_power": f"{ENTRY_ID}_ksem_mincharginpowerquota",
         "sensor.wallbox_state": f"{UUID}_state",
         "sensor.wallbox_available_charging_power": "ksem_evse_available_power",
         "sensor.wallbox_charging_power_l1": "ksem_evse_charging_power_l1",
