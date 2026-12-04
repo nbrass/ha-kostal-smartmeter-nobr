@@ -19,10 +19,14 @@ from pytest_homeassistant_custom_component.common import (
     load_json_array_fixture,
     load_json_object_fixture,
 )
+from pytest_homeassistant_custom_component.syrupy import (
+    HomeAssistantSnapshotExtension,
+)
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
     AiohttpClientMockResponse,
 )
+from syrupy.assertion import SnapshotAssertion
 from yarl import URL
 
 import custom_components
@@ -46,6 +50,17 @@ ALL_PLATFORMS = [
     Platform.SENSOR,
     Platform.SWITCH,
 ]
+
+
+@pytest.fixture
+def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
+    """Use the Home Assistant snapshot extension (``tests/snapshots``).
+
+    syrupy and pytest-homeassistant-custom-component both define this
+    fixture; which plugin wins depends on the load order, which differs
+    between machines. Defined here, it always wins, as in HA core.
+    """
+    return snapshot.use_extension(HomeAssistantSnapshotExtension)
 
 
 @pytest.fixture(autouse=True)
