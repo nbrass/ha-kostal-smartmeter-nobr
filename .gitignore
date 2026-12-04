@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.coverage
+.venv/
+mutants/
+# Local working notes (German), not part of the published integration
+CLAUDE.md

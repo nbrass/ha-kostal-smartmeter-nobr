@@ -1,68 +1,266 @@
 # Kostal Smartmeter and Enector Integration for Home Assistant
 
-[![Static Badge](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://github.com/hacs/integration) 
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/MeisterTR/ha-kostal-smartmeter/total?style=for-the-badge)
-![GitHub Issues or Pull Requests](https://img.shields.io/github/issues/MeisterTR/ha-kostal-smartmeter?style=for-the-badge)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://github.com/hacs/integration)
+[![GitHub Release](https://img.shields.io/github/v/release/nbrass/ha-kostal-smartmeter-nobr?style=for-the-badge)](https://github.com/nbrass/ha-kostal-smartmeter-nobr/releases)
+[![Validate](https://img.shields.io/github/actions/workflow/status/nbrass/ha-kostal-smartmeter-nobr/validate.yml?branch=main&style=for-the-badge&label=validate)](https://github.com/nbrass/ha-kostal-smartmeter-nobr/actions/workflows/validate.yml)
 
-![GitHub Release Date](https://img.shields.io/github/release-date-pre/MeisterTR/ha-kostal-smartmeter?style=for-the-badge&label=Latest%20Beta%20Release) [![GitHub Release](https://img.shields.io/github/v/release/MeisterTR/ha-kostal-smartmeter?include_prereleases&style=for-the-badge)](https://github.com/MeisterTR/ha-kostal-smartmeter/releases)
+Local integration of the **KOSTAL Smart Energy Meter (KSEM)** and a connected
+**KOSTAL ENECTOR** wallbox, using the KSEM's REST API, its WebSocket and
+Modbus TCP. No cloud.
 
-![GitHub Release Date](https://img.shields.io/github/release-date/MeisterTR/ha-kostal-smartmeter?style=for-the-badge&label=Latest%20Release) [![GitHub Release](https://img.shields.io/github/v/release/MeisterTR/ha-kostal-smartmeter?style=for-the-badge)](https://github.com/MeisterTR/ha-kostal-smartmeter/releases)
+Typical uses: grid import/export and PV surplus in the energy dashboard, a
+notification when the car is plugged in, switching the charge mode from an
+automation (e.g. Solar Pure by day, Power Mode at night), pausing charging.
 
+This is a fork of [MeisterTR/ha-kostal-smartmeter](https://github.com/MeisterTR/ha-kostal-smartmeter)
+(via HenrikSte's `ksemhst` fork) with its own domain `ksemnobr`, so it can be
+installed next to the original. See the [CHANGELOG](CHANGELOG.md) for what
+changed.
 
 ---
+
+## 🔌 Supported devices
+
+| Device | Notes |
+|---|---|
+| KOSTAL Smart Energy Meter **G2** (KSEM G2) | used during development |
+| KOSTAL Smart Energy Meter (first generation) | not tested; the Modbus registers are the same, the REST API may differ |
+| KOSTAL **ENECTOR AC 3.7/11** (G1) | connected to the KSEM via RS485; the charge modes need the KSEM activation code *KOSTAL Wallbox ENECTOR G1* |
+| KOSTAL **ENECTOR AC G2** | connected to the KSEM via LAN, added in the KSEM's device manager; no activation code needed |
+
+The wallbox is always read and controlled **through the KSEM**, never
+directly. The KSEM must control the wallbox; mixed control with a PLENTICORE
+G3 (MDC) is not supported by KOSTAL.
+
+---
+
 ## 📁 Installation
 
 ### 📦 HACS (custom repository)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MeisterTR&repository=ha-kostal-smartmeter&category=Integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=nbrass&repository=ha-kostal-smartmeter-nobr&category=Integration)
 
-### 🧰 Manual Installation (alternative)
+Or in HACS: *⋮ → Custom repositories*, add
+`https://github.com/nbrass/ha-kostal-smartmeter-nobr` with type *Integration*,
+then download **Kostal Smartmeter NoBr** and restart Home Assistant.
 
-1. Download this repository as ZIP or clone it.  
-2. Copy the folder `custom_components/ksem/` into your Home Assistant config directory:  
+### 🧰 Manual installation
 
-## 🔧 Purpose
+1. Download the latest release (`ksemnobr.zip`) or clone this repository.
+2. Copy the folder `custom_components/ksemnobr/` into the `custom_components/`
+   folder of your Home Assistant configuration directory.
+3. Restart Home Assistant.
 
-The **KSEM Smartmeter Integration** enables seamless integration of the **KOSTAL Smart Energy Meter (KSEM)** and connected **Kostal Enector wallboxes** into Home Assistant.  
+### ⚙️ Setup
 
-This custom component provides **local access** to real-time energy and charging data via the **built-in REST API** and **WebSocket interfaces** – without any dependency on the cloud.  
+A KSEM in the local network is usually found on its own (Zeroconf, it
+announces itself as an EEBus/SHIP device): *Settings → Devices & services*
+then shows it as discovered, and only the password is asked for.
+Otherwise: *Add integration → Kostal Smartmeter NoBr*.
 
-With this integration you can:  
-- Monitor **live charging data**, grid consumption, PV production, and household energy usage  
-- Control **charging modes** (e.g. solar-only, grid, hybrid, locked)  
-- Switch between **1-phase, 3-phase, or automatic** charging  
-- Set **minimum PV / charging quotas** and manage load balancing  
-- Expose all values to Home Assistant’s **energy dashboard**, automations, and scripts  
+| Parameter | Description |
+|---|---|
+| Host | IP address or host name of the KSEM, e.g. `192.168.1.60` |
+| Password | Password of the KSEM web interface (user `admin`) |
 
-This makes it possible to build advanced automations such as:  
-- Charging your EV only with PV surplus  
-- Prioritizing house or battery consumption before charging the car  
-- Dynamically adjusting charging power based on current load  
-- Using Tibber or other dynamic tariffs to optimize charging costs  
+Modbus TCP must be enabled on the KSEM: *Modbus settings → Modbus TCP →
+Slave* on, **encryption (TLS) off** (port 502, unit 1).
 
-In short: **complete local control and monitoring of your KSEM and wallbox directly in Home Assistant.**  
+- **IP address changed:** a discovered KSEM is followed automatically.
+  Otherwise use *⋮ → Reconfigure* on the integration.
+- **Password changed:** Home Assistant asks for the new one (*Repairs* /
+  the integration shows "Reauthentication required").
 
----
+### 🗑️ Removal
 
-## 🚀 Features
-
-- ✅ Local authentication with password  
-- ✅ REST API communication for configuration and status  
-- ✅ WebSocket subscription for live charging data  
-- ✅ Sensor entities:  
-  - Charging state, phases, current, voltage, power  
-  - Wallbox device info  
-  - Energy and load data  
-- ✅ Control entities:  
-  - Charging mode (`net`, `pv`, `hybrid`, `locked`)  
-  - Phase switching (`1-phase`, `3-phase`, `auto`)  
-  - Battery usage toggle  
-  - Minimum PV / charging power quota (adjustable)  
-- 🔄 Automatic updates from WebSocket for live control values  
-- 🔜 Future: Energy dashboard support  
+*Settings → Devices & services → Kostal Smartmeter NoBr → ⋮ → Delete*.
+This removes the devices and entities; their history stays in the database
+until it is purged. If installed via HACS, also remove the repository there,
+otherwise delete `custom_components/ksemnobr/`, then restart Home Assistant.
+A wallbox the KSEM no longer lists can be deleted on its device page.
 
 ---
 
+## 🔧 What you get
+
+Devices: **Smartmeter** and, if the KSEM knows a wallbox, **Wallbox**
+(named after its label in the KSEM). Entity IDs below are those of a new
+installation with the default device names. Entity names are translated
+(English, German); entity IDs are always derived from the English names.
+
+Data is polled: Modbus every 10 s, REST every 30 s. The charge mode and its
+quotas are pushed by the KSEM over a WebSocket.
+
+Values most users don't need are created **disabled**; enable them on the
+device page: per-phase values of the meter, reactive and apparent power and
+energy, power factor, frequency, CPU/memory of the KSEM, the active charge
+mode, the Time Mode slot mode, the inverter control value sum, the REST
+per-phase charging power and the current limits of the wallbox.
+
+| Entity | Source | Notes |
+|---|---|---|
+| `sensor.smartmeter_active_power_import` / `_export`, per phase, reactive/apparent power, voltage, current, power factor, frequency | Modbus, 10 s | |
+| `sensor.smartmeter_active_energy_import` / `_export` (and per phase) | Modbus | `total_increasing`, usable in the energy dashboard |
+| `sensor.smartmeter_sum_*`, `sensor.smartmeter_grid_power_total`, `sensor.smartmeter_system_state_of_charge` | Modbus | KOSTAL "sum" registers |
+| `sensor.smartmeter_cpu_load`, `_cpu_temperature`, memory | REST, 30 s | diagnostic |
+| `binary_sensor.wallbox_vehicle_connected` | Modbus | on while a vehicle is plugged in (EVSE status not "no vehicle") |
+| `binary_sensor.wallbox_charging` | Modbus | on while the vehicle charges (EVSE status "charging") |
+| `sensor.wallbox_evse_status` | Modbus | enum, register 49200: `no_vehicle`, `charging`, `probing`, `paused_control`, `paused_manual`, `paused_lock_mode`, `finished_charging_enabled`, `error_communication`, … |
+| `sensor.wallbox_status` | Modbus | enum, register 49206: `no_vehicle`, `connected`, `paused`, `probing`, `charging`, `communication_error`, `service_mode`, `unknown` |
+| `sensor.wallbox_error_code` | Modbus | diagnostic, event ID of the wallbox, `0` = no error (see [Troubleshooting](#-troubleshooting)) |
+| `sensor.wallbox_configured_charge_mode` | Modbus | enum: `lock`, `power`, `solar_pure`, `solar_plus`, `time`, `none` (no comfort functions) |
+| `sensor.wallbox_state` | REST | e.g. `Connected`, `Charging`; sub-state as attribute |
+| `sensor.wallbox_charging_power`, `_charged_energy`, `_session_duration`, charging current per phase | Modbus | |
+| `sensor.wallbox_available_charging_power`, `sensor.wallbox_charging_power_l1/l2/l3` | REST | curtailment details as attributes |
+| `select.wallbox_charge_mode` | WebSocket / REST | `lock`, `power`, `solar_pure`, `solar_plus` (shown as Lock/Power/Solar Pure/Solar Plus Mode) |
+| `select.wallbox_min_charging_power` | WebSocket / REST | Solar Plus mode: `minimum`, `percent_50`, `percent_75`, `maximum` of the vehicle's charging power (the only steps the KSEM offers) |
+| `number.wallbox_min_pv_power` | WebSocket / REST | Solar Plus mode: share of PV power before charging starts, 0–100 % in steps of 10 |
+| `select.wallbox_phase_switching` | REST | `three_phases`, `one_phase`, `automatic` |
+| `switch.wallbox_pause_charging`, `switch.wallbox_battery_usage_during_pv` | REST | |
+
+Enum states and select options are keys (as above) that automations use;
+the UI shows them translated.
+
+The charge mode and the quotas are only sent by the KSEM when they change.
+Until the first message after a (re)start they are unknown, and changing a
+quota is refused, so the integration never overwrites the charge mode with a
+guess.
+
+**Phase switching** interrupts charging for about 3 minutes; the select shows
+the new value meanwhile. KOSTAL warns that some vehicles do not support a
+phase switch while charging (risk of damage): ask the vehicle maker before
+using `automatic`.
+
+### Not verified on a device
+
+- The REST value `EvChargingPower` is documented in mW (see [api.md](api.md));
+  the per-phase charging power sensors report it as W. (The Modbus charging
+  power, register 49246, is documented in mW and converted to W.)
+- *Pause charging* is detected by `Paused` in the raw wallbox state.
+- The e-mobility registers 41168/41169 (configured charge mode) are read on
+  port 502; the documentation marks them read/write, writing needs TLS.
+- That the error code register (49202) carries the event IDs of the ENECTOR
+  manual.
+
+Reports with real values are welcome.
+
+### Diagnostics
+
+*Device page → ⋮ → Download diagnostics* gives everything the KSEM delivered
+(REST, Modbus, charge mode). Password, host, serial numbers, MAC address and
+wallbox UUIDs are removed.
+
+### Known limitations
+
+- Only the first wallbox the KSEM lists gets entities. Its Modbus values are
+  read from the first dynamic register block (49152): the KSEM places a new
+  block at the lowest free address and keeps blocks of offline devices, so
+  with a second or replaced wallbox (or after *Defragment* in the Modbus
+  mapping) the block may belong to another wallbox.
+- *Time Mode* can't be selected: the value the KSEM sends for it is not
+  documented. While it is active the charge mode select is unknown (with a
+  warning in the log); `sensor.wallbox_configured_charge_mode` shows `time`.
+- Modbus with TLS (port 802) is not supported.
+- Discovery uses the KSEM's SHIP announcement (`_ship._tcp`, model
+  `KSEM*`); the number in it is taken as the serial. Seen on a KSEM G2.
+- The charge mode is unknown after a restart until the KSEM sends it.
+
+---
+
+## 💡 Examples
+
+Notification when the car is plugged in, with the current charge mode:
+
+```yaml
+alias: Car plugged in
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.wallbox_vehicle_connected
+    from: "off"
+    to: "on"
+actions:
+  - action: notify.mobile_app_my_phone
+    data:
+      title: Car plugged in
+      message: >-
+        Charge mode: {{ states('sensor.wallbox_configured_charge_mode') }}
+mode: single
+```
+
+Solar charging by day, full power at night:
+
+```yaml
+alias: Wallbox charge mode by time of day
+triggers:
+  - trigger: time
+    at: "07:00:00"
+    id: day
+  - trigger: time
+    at: "20:00:00"
+    id: night
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.wallbox_charge_mode
+    data:
+      option: "{{ 'solar_pure' if trigger.id == 'day' else 'power' }}"
+mode: single
+```
+
+The KSEM's own *Time Mode* does the same without Home Assistant; while it is
+active the charge mode can't be changed by the optional wallbox button.
+
+---
+
+## 🩺 Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| All Modbus entities unavailable, REST entities fine | Modbus TCP slave off, or encryption (TLS) on: with TLS the KSEM only answers on port 802. *Modbus settings → Modbus TCP*. |
+| Setup fails with "invalid authentication" | Password of the KSEM web interface (user `admin`). |
+| Wallbox Modbus values zero, missing or of another wallbox | See the dynamic register block under *Known limitations*; check *Modbus settings → Modbus mapping → Dynamic*: the wallbox must start at 49152. |
+| `sensor.wallbox_status` is `no_vehicle` | Not an error: the KSEM documentation calls it "Offline", meaning no vehicle is connected. |
+| Charge mode select unknown | Right after a restart until the KSEM sends the mode, or *Time Mode* is active (see the log). |
+| Lock Mode can't be lifted | KOSTAL: restart the wallbox with its circuit breaker. |
+| Red LED of the wallbox blinks | Unplug, wait about 20 s, plug in again; let an overheated wallbox cool down. |
+
+`sensor.wallbox_error_code` shows the event ID of the wallbox (ENECTOR
+manual, chapter *Troubleshooting*); `0` means no error:
+
+| Event ID | Meaning |
+|---|---|
+| 2005, 2009 | Vehicle not compatible |
+| 2010, 2011, 2050–2052, 2414, 2415, 2426 | Restart charging (2011 "CP EV out of signaled duty range": raise the minimum charging current in the KSEM's wallbox settings, 6–16 A) |
+| 2100, 2101 | Plug the cable in again or try another cable |
+| 2300–2305 | Check the AC grid connection |
+| 450, 2001 | Check the installation |
+| 2323 | Check the configuration (DIP switches) |
+| 13, 21–23, 25, 2416, 2417, 2421, 2422 | Contact the KOSTAL service |
+| 2, 14–19, 32, 1300, 2008, 33072, 33296 | No action; contact support if it persists |
+
+If that does not help, download the diagnostics (see above) and open an
+issue.
+
+---
+
+## 🧪 Development
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements_test.txt
+.venv/bin/ruff check custom_components tests
+.venv/bin/pytest --cov=custom_components/ksemnobr --cov-branch --cov-report=term-missing
+```
+
+The tests mock the KSEM (REST via `aioclient_mock`, Modbus and the charge
+mode WebSocket replaced by fakes), no device is needed. Entity attributes are
+checked with snapshots (`tests/snapshots/`); after an intended change run
+`pytest --snapshot-update` and review the diff. CI fails below 95 % coverage.
+`api.md` documents the (unofficial) KSEM API.
+
+---
+
+## 📄 License
 
 ```text
 MIT License
