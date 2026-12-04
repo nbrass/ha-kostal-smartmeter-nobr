@@ -247,7 +247,7 @@ issue.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements_test.txt ruff
+.venv/bin/pip install -r requirements_test.txt
 .venv/bin/ruff check custom_components tests
 .venv/bin/pytest --cov=custom_components/ksemnobr --cov-branch --cov-report=term-missing
 ```
