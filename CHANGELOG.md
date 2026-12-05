@@ -6,11 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This file was started with the changes below; see the git history for earlier
 changes.
 
-## 0.7.0
+## 0.7.0 - 2026-12-05
 
 A full review of the integration, checked against KOSTAL's documentation
-("Interface Description Modbus", KSEM G2 and ENECTOR manuals). Unique IDs are
-unchanged, so existing entities, their history and their entity IDs are kept.
+("Interface Description Modbus", KSEM G2 and ENECTOR manuals) and tested on a
+KSEM G2 with an ENECTOR AC 3.7/11 (pre-releases 0.7.0b1 and 0.7.0b2). Unique
+IDs are unchanged, so existing entities, their history and their entity IDs
+are kept.
 
 ### Breaking
 
@@ -28,6 +30,9 @@ unchanged, so existing entities, their history and their entity IDs are kept.
 - **Min charging power is a select** (`minimum`, `percent_50`, `percent_75`,
   `maximum`) instead of a number in steps of 25 %: the KSEM only offers these
   four steps, 25 % was not a valid value. The old number entity is removed.
+- ***Pause charging* is only on while the user paused charging** (see
+  below). Automations that used it to detect any pause, e.g. Lock Mode, can
+  use `sensor.*_evse_status` instead.
 
 ### Changed
 
@@ -136,15 +141,15 @@ unchanged, so existing entities, their history and their entity IDs are kept.
 - `binary_sensor.wallbox_vehicle_connected` (plug) and
   `binary_sensor.wallbox_charging`, derived from the EVSE status (49200), for
   automations such as "car plugged in".
-- `sensor.wallbox_configured_charge_mode` (41168, shows *Time Mode* too) and,
-  disabled, `sensor.wallbox_time_mode_charge_mode` (41169).
+- `sensor.wallbox_configured_charge_mode` (41168, shows *Time Mode* too) and
+  `sensor.wallbox_time_mode_charge_mode` (41169), both disabled; a KSEM G2
+  refuses these registers.
 - `sensor.wallbox_error_code` (49202, diagnostic) and, disabled, the current
   limits of the wallbox (49216, 49224–49229).
 - A warning in the log when the KSEM reports a charge mode the integration
   does not know (Time Mode), once per value.
 - README: supported devices, examples, troubleshooting with the event IDs of
   the ENECTOR manual.
-
 - Device and state classes for reactive/apparent power, power factor,
   frequency, per-phase energy, session duration, CPU temperature and memory
   sizes. Energy counters (Wh, VAh, varh) are `total_increasing` and can be
@@ -163,10 +168,12 @@ unchanged, so existing entities, their history and their entity IDs are kept.
 ### Not verified on a device
 
 - `EvChargingPower` from the REST API is documented in mW (see `api.md`), the
-  per-phase charging power sensors report it as W. Compare with the Modbus
-  *Charging power* sensor while a car is charging.
-- *Pause charging* is on when the raw wallbox state contains `Paused`
-  (unchanged from earlier versions).
+  per-phase charging power sensors report it as W. On a KSEM G2 it stayed 0
+  while charging in Power Mode; the Modbus charging power and currents are
+  correct.
+- *Pause charging* with several wallboxes (falls back to `Paused` in the raw
+  REST state).
+- The event IDs in the error code (only `0` seen so far).
 
 ### Removed
 
