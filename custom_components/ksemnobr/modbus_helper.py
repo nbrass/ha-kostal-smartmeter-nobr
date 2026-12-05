@@ -1,5 +1,6 @@
 import inspect
 import logging
+import time
 
 from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.exceptions import ModbusException
@@ -12,6 +13,13 @@ REGISTER_SIZE = {"uint16": 1, "int16": 1, "uint32": 2, "int32": 2, "uint64": 4}
 
 # Modbus allows at most 125 registers per read request
 MAX_BLOCK_WORDS = 125
+
+# Modbus exception code: the device does not know the address. The KSEM
+# answers so for registers its firmware lacks (seen for 41168/41169).
+ILLEGAL_DATA_ADDRESS = 2
+# Such a register is asked again after this time (firmware update, a wallbox
+# added later, a refusal while the KSEM was starting)
+UNSUPPORTED_RETRY_SECONDS = 3600
 
 
 def group_register_blocks(sensor_defs, merge_contiguous=False):
@@ -81,6 +89,10 @@ class KsemModbusClient:
         # Start addresses of merged blocks the KSEM refused: read value by
         # value from then on
         self._split: set[int] = set()
+        # Registers the KSEM answered with ILLEGAL_DATA_ADDRESS on their own,
+        # with the time of the refusal: skipped until UNSUPPORTED_RETRY_SECONDS
+        # have passed (before, 41168/41169 were refused every 10 s)
+        self.unsupported: dict[int, float] = {}
 
     async def connect(self):
         if self._client and self._client.connected:
@@ -132,17 +144,17 @@ class KsemModbusClient:
         data: dict[int, float] = {}
         try:
             for block in BLOCKS:
+                if all(self.is_unsupported(addr) for addr, _ in block):
+                    continue
                 if block[0][0] in self._split:
-                    for item in block:
-                        await self._read_into(data, [item])
+                    await self._read_single(data, block)
                 elif not await self._read_into(data, block) and len(block) > 1:
                     _LOGGER.debug(
                         "Block %s refused, reading its values one by one",
                         block[0][0],
                     )
                     self._split.add(block[0][0])
-                    for item in block:
-                        await self._read_into(data, [item])
+                    await self._read_single(data, block)
         except (ModbusException, OSError) as err:  # connection lost: stop cycle
             _LOGGER.debug("Modbus read failed: %s", err)
             await self.disconnect()
@@ -151,6 +163,20 @@ class KsemModbusClient:
             raise ConnectionError("No Modbus register could be read")
         _LOGGER.debug("Modbus data: %s", data)
         return data
+
+    def is_unsupported(self, addr: int) -> bool:
+        """Whether a register refused as unsupported is still to be skipped."""
+        refused = self.unsupported.get(addr)
+        return (
+            refused is not None
+            and time.monotonic() - refused < UNSUPPORTED_RETRY_SECONDS
+        )
+
+    async def _read_single(self, data: dict, block: list[tuple[int, int]]) -> None:
+        """Read the values of a refused block one by one."""
+        for item in block:
+            if not self.is_unsupported(item[0]):
+                await self._read_into(data, [item])
 
     async def _read_into(self, data: dict, block: list[tuple[int, int]]) -> bool:
         """Read one block into ``data``; False if the KSEM refused it.
@@ -169,6 +195,16 @@ class KsemModbusClient:
                 start + total_words - 1,
                 result,
             )
+            if (
+                len(block) == 1
+                and getattr(result, "exception_code", None) == ILLEGAL_DATA_ADDRESS
+            ):
+                _LOGGER.debug(
+                    "Register %s not supported, asked again in %s s",
+                    start,
+                    UNSUPPORTED_RETRY_SECONDS,
+                )
+                self.unsupported[start] = time.monotonic()
             return False
 
         registers = getattr(result, "registers", None) or []
@@ -186,5 +222,6 @@ class KsemModbusClient:
             spec = SENSOR_DEFINITIONS[addr]
             val = decode_registers(registers[offset : offset + size], spec["type"])
             data[addr] = val * spec.get("scale", 1)
+            self.unsupported.pop(addr, None)
             offset += size
         return True

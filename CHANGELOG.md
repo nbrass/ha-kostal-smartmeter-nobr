@@ -53,7 +53,24 @@ unchanged, so existing entities, their history and their entity IDs are kept.
 - Routine log messages moved from info/warning to debug. A dropped charge mode
   WebSocket is reported once per outage instead of every 30 seconds.
 - Entity names are translated (English, German) via translation keys; icons
-  come from `icons.json`. Entity IDs are still derived from the English names.
+  come from `icons.json`. Home Assistant derives the entity ID of a new entity
+  from its name in the system language (e.g. `…_fahrzeug_verbunden` on a
+  German system); existing entities keep their IDs.
+- *Pause charging* shows a pause by the user only (EVSE status "paused
+  manually", Modbus, every 10 s). Before, it showed any pause from the REST
+  wallbox list, read every 30 s: it was on in Lock Mode, and after switching
+  it the old state came back for up to a minute. After a command the switch
+  now keeps the requested state until the KSEM confirms it (at most 60 s).
+- Settings that are set once are configuration entities, so automatically
+  generated dashboards don't show them as controls: *Battery usage during PV*,
+  *Phase switching*, *Min charging power*, *Min PV power*. *Charge mode* and
+  *Pause charging* stay controls.
+- The REST wallbox state is called *Raw state*, is a diagnostic entity and is
+  created disabled: it shows the untranslated KSEM text, and the Modbus
+  *Status* and *EVSE status* show the same translated.
+- *Configured charge mode* (41168) is created disabled.
+- *Session duration* is shown in whole minutes (new installations; existing
+  ones can change the unit in the entity settings).
 - **Values most users don't need are created disabled** (new installations
   only; existing entities keep their state): per-phase values of the meter,
   reactive/apparent power and energy, power factor, frequency, CPU/memory of
@@ -79,6 +96,9 @@ unchanged, so existing entities, their history and their entity IDs are kept.
   pymodbus version (`device_id`, `slave` or `unit`), chosen once on connect.
   The old chain of `except TypeError` retries per read is gone, as is the
   version-dependent `convert_from_registers` (own big-endian decoder).
+- A register the KSEM refuses as unknown (ILLEGAL_DATA_ADDRESS, e.g.
+  41168/41169 on a KSEM G2) is no longer requested every 10 s: it is asked
+  again after an hour, and its sensor is unavailable meanwhile.
 - When the KSEM is unreachable via Modbus, the Modbus sensors become
   unavailable instead of keeping stale values, and the connection is rebuilt
   on the next cycle.
@@ -110,6 +130,9 @@ unchanged, so existing entities, their history and their entity IDs are kept.
 
 ### Added
 
+- An icon for the integration (`brand/icon.png`, `icon@2x.png`; source
+  `assets/icon.svg`): a meter scale with a lightning bolt as the needle. Own
+  design, not a KOSTAL logo.
 - `binary_sensor.wallbox_vehicle_connected` (plug) and
   `binary_sensor.wallbox_charging`, derived from the EVSE status (49200), for
   automations such as "car plugged in".

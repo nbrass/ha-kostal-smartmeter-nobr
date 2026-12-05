@@ -67,7 +67,7 @@ async def test_wallbox_state(
 ) -> None:
     evse_list[0]["state"] = raw
     await _refresh(hass, freezer)
-    entity = hass.states.get("sensor.wallbox_state")
+    entity = hass.states.get("sensor.wallbox_raw_state")
     assert entity.state == state
     assert entity.attributes["sub_state"] == sub_state
     assert entity.attributes["raw_state"] == (raw or None)
@@ -86,16 +86,16 @@ async def test_wallbox_state_follows_uuid(
         0, {"label": "Other", "uuid": "other", "state": "stateChargingSubStateX"}
     )
     await _refresh(hass, freezer)
-    assert hass.states.get("sensor.wallbox_state").state == "Finished"
+    assert hass.states.get("sensor.wallbox_raw_state").state == "Finished"
 
     # Own wallbox gone: falls back to the first one listed
     del evse_list[1]
     await _refresh(hass, freezer)
-    assert hass.states.get("sensor.wallbox_state").state == "Charging"
+    assert hass.states.get("sensor.wallbox_raw_state").state == "Charging"
 
     evse_list.clear()
     await _refresh(hass, freezer)
-    assert hass.states.get("sensor.wallbox_state").state == STATE_UNAVAILABLE
+    assert hass.states.get("sensor.wallbox_raw_state").state == STATE_UNAVAILABLE
 
 
 async def test_available_charging_power(
@@ -181,6 +181,22 @@ async def test_missing_values_unknown(
     )
 
 
+async def test_unsupported_register_unavailable(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_modbus: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A register the KSEM refuses as unknown is unavailable, not unknown."""
+    mock_modbus.is_unsupported.side_effect = lambda address: address == 41168
+    await _refresh(hass, freezer)
+    assert (
+        hass.states.get("sensor.wallbox_configured_charge_mode").state
+        == STATE_UNAVAILABLE
+    )
+    assert hass.states.get("sensor.wallbox_status").state == "connected"
+
+
 @pytest.mark.parametrize(
     ("domain", "unique_id", "object_id"),
     [
@@ -249,6 +265,8 @@ async def test_disabled_by_default(
         "sensor.wallbox_max_charging_current_limit_l1",
         "sensor.wallbox_time_mode_charge_mode",
         "sensor.smartmeter_active_charge_mode",
+        "sensor.wallbox_configured_charge_mode",
+        "sensor.wallbox_raw_state",
     ):
         assert entity_id in disabled, entity_id
     for entity_id in (
@@ -257,22 +275,21 @@ async def test_disabled_by_default(
         "sensor.smartmeter_home_consumption",
         "sensor.wallbox_charging_power",
         "sensor.wallbox_charging_current_l1",
-        "sensor.wallbox_state",
         "sensor.wallbox_available_charging_power",
         "sensor.wallbox_error_code",
-        "sensor.wallbox_configured_charge_mode",
         "select.wallbox_charge_mode",
         "switch.wallbox_pause_charging",
     ):
         assert entity_id not in disabled, entity_id
-    assert len(disabled) == 63 + 8 + 3  # Modbus, device usage, phases
+    # Modbus, device usage, REST phases, REST raw state
+    assert len(disabled) == 64 + 8 + 3 + 1
 
 
 def test_every_name_translated() -> None:
     """Each translation key in use has an English and a German name.
 
-    The English names are those of earlier releases, so entity IDs of new
-    installations stay the same.
+    The English names are those of earlier releases (except "Raw state"),
+    so entity IDs of new English installations stay the same.
     """
     base = Path(sensor_platform.__file__).parent
     en = json.loads((base / "translations" / "en.json").read_text())
@@ -312,7 +329,7 @@ async def test_unique_ids_stable(
         "sensor.smartmeter_active_power_import": "71234567_obis_0",
         "sensor.wallbox_status": f"wallbox-{UUID}_obis_49206",
         "select.wallbox_min_charging_power": f"{ENTRY_ID}_ksem_mincharginpowerquota",
-        "sensor.wallbox_state": f"{UUID}_state",
+        "sensor.wallbox_raw_state": f"{UUID}_state",
         "sensor.wallbox_available_charging_power": "ksem_evse_available_power",
         "sensor.wallbox_charging_power_l1": "ksem_evse_charging_power_l1",
     }

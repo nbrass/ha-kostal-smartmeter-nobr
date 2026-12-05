@@ -85,8 +85,11 @@ A wallbox the KSEM no longer lists can be deleted on its device page.
 
 Devices: **Smartmeter** and, if the KSEM knows a wallbox, **Wallbox**
 (named after its label in the KSEM). Entity IDs below are those of a new
-installation with the default device names. Entity names are translated
-(English, German); entity IDs are always derived from the English names.
+installation with the default device names on an English system. Entity
+names are translated (English, German); Home Assistant derives the entity ID
+of a new entity from its name in the system language, so a German system gets
+e.g. `binary_sensor.wallbox_fahrzeug_verbunden`. Automations should use the
+IDs shown on the device page.
 
 Data is polled: Modbus every 10 s, REST every 30 s. The charge mode and its
 quotas are pushed by the KSEM over a WebSocket.
@@ -104,19 +107,20 @@ per-phase charging power and the current limits of the wallbox.
 | `sensor.smartmeter_sum_*`, `sensor.smartmeter_grid_power_total`, `sensor.smartmeter_system_state_of_charge` | Modbus | KOSTAL "sum" registers |
 | `sensor.smartmeter_cpu_load`, `_cpu_temperature`, memory | REST, 30 s | diagnostic |
 | `binary_sensor.wallbox_vehicle_connected` | Modbus | on while a vehicle is plugged in (EVSE status not "no vehicle") |
-| `binary_sensor.wallbox_charging` | Modbus | on while the vehicle charges (EVSE status "charging") |
+| `binary_sensor.wallbox_charging` | Modbus | on while the vehicle charges (EVSE status "charging"; for the first minute or so after the start the status is "probing" while current already flows) |
 | `sensor.wallbox_evse_status` | Modbus | enum, register 49200: `no_vehicle`, `charging`, `probing`, `paused_control`, `paused_manual`, `paused_lock_mode`, `finished_charging_enabled`, `error_communication`, … |
 | `sensor.wallbox_status` | Modbus | enum, register 49206: `no_vehicle`, `connected`, `paused`, `probing`, `charging`, `communication_error`, `service_mode`, `unknown` |
 | `sensor.wallbox_error_code` | Modbus | diagnostic, event ID of the wallbox, `0` = no error (see [Troubleshooting](#-troubleshooting)) |
-| `sensor.wallbox_configured_charge_mode` | Modbus | enum: `lock`, `power`, `solar_pure`, `solar_plus`, `time`, `none` (no comfort functions) |
-| `sensor.wallbox_state` | REST | e.g. `Connected`, `Charging`; sub-state as attribute |
-| `sensor.wallbox_charging_power`, `_charged_energy`, `_session_duration`, charging current per phase | Modbus | |
+| `sensor.wallbox_configured_charge_mode` | Modbus | disabled; enum: `lock`, `power`, `solar_pure`, `solar_plus`, `time`, `none` (no comfort functions). Unavailable where the KSEM refuses the register |
+| `sensor.wallbox_raw_state` | REST | disabled, diagnostic; untranslated KSEM text, e.g. `Connected`, `Charging`; sub-state as attribute |
+| `sensor.wallbox_charging_power`, `_charged_energy`, `_session_duration` (shown in minutes), charging current per phase | Modbus | |
 | `sensor.wallbox_available_charging_power`, `sensor.wallbox_charging_power_l1/l2/l3` | REST | curtailment details as attributes |
 | `select.wallbox_charge_mode` | WebSocket / REST | `lock`, `power`, `solar_pure`, `solar_plus` (shown as Lock/Power/Solar Pure/Solar Plus Mode) |
-| `select.wallbox_min_charging_power` | WebSocket / REST | Solar Plus mode: `minimum`, `percent_50`, `percent_75`, `maximum` of the vehicle's charging power (the only steps the KSEM offers) |
-| `number.wallbox_min_pv_power` | WebSocket / REST | Solar Plus mode: share of PV power before charging starts, 0–100 % in steps of 10 |
-| `select.wallbox_phase_switching` | REST | `three_phases`, `one_phase`, `automatic` |
-| `switch.wallbox_pause_charging`, `switch.wallbox_battery_usage_during_pv` | REST | |
+| `select.wallbox_min_charging_power` | WebSocket / REST | configuration; Solar Plus mode: `minimum`, `percent_50`, `percent_75`, `maximum` of the vehicle's charging power (the only steps the KSEM offers) |
+| `number.wallbox_min_pv_power` | WebSocket / REST | configuration; Solar Plus mode: share of PV power before charging starts, 0–100 % in steps of 10 |
+| `select.wallbox_phase_switching` | REST | configuration; `three_phases`, `one_phase`, `automatic` |
+| `switch.wallbox_pause_charging` | REST / Modbus | on while charging is paused by the user (EVSE status `paused_manual`); after a command it shows the requested state until the KSEM confirms it (at most 60 s) |
+| `switch.wallbox_battery_usage_during_pv` | REST | configuration |
 
 Enum states and select options are keys (as above) that automations use;
 the UI shows them translated.
@@ -136,11 +140,17 @@ using `automatic`.
 - The REST value `EvChargingPower` is documented in mW (see [api.md](api.md));
   the per-phase charging power sensors report it as W. (The Modbus charging
   power, register 49246, is documented in mW and converted to W.)
-- *Pause charging* is detected by `Paused` in the raw wallbox state.
-- The e-mobility registers 41168/41169 (configured charge mode) are read on
-  port 502; the documentation marks them read/write, writing needs TLS.
 - That the error code register (49202) carries the event IDs of the ENECTOR
-  manual.
+  manual (only `0` seen so far).
+- *Pause charging* with several wallboxes: the Modbus block belongs to one of
+  them, so the switch falls back to `Paused` in the raw REST state.
+
+Seen on a KSEM G2 with an ENECTOR AC 3.7/11 (Dec 2026): vehicle connected,
+charging, probing, Lock Mode, Power Mode, pausing and resuming; the Modbus
+charging power (about 10.6 kW on three phases) is plausible against the meter. The KSEM
+refuses 41168/41169 (configured charge mode) with ILLEGAL_DATA_ADDRESS; the
+integration then stops asking for an hour and shows the sensors as
+unavailable.
 
 Reports with real values are welcome.
 
@@ -257,6 +267,10 @@ mode WebSocket replaced by fakes), no device is needed. Entity attributes are
 checked with snapshots (`tests/snapshots/`); after an intended change run
 `pytest --snapshot-update` and review the diff. CI fails below 95 % coverage.
 `api.md` documents the (unofficial) KSEM API.
+
+The icon is drawn in `assets/icon.svg` and exported to
+`custom_components/ksemnobr/brand/icon.png` (256 × 256) and `icon@2x.png`
+(512 × 512), e.g. with `resvg`.
 
 ---
 

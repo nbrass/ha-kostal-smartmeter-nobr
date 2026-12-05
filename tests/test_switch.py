@@ -86,6 +86,31 @@ async def test_pause_charging(
 
 
 @pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (14, STATE_ON),  # paused manually
+        (17, STATE_OFF),  # Lock Mode: paused, but not by the user
+        (15, STATE_OFF),  # waiting for the charge to start
+        (10, STATE_OFF),  # charging
+    ],
+)
+async def test_pause_state_from_evse_status(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    modbus_data: dict,
+    evse_list: list,
+    freezer: FrozenDateTimeFactory,
+    code: int,
+    expected: str,
+) -> None:
+    """One wallbox: the Modbus EVSE status decides, not the REST state."""
+    evse_list[0]["state"] = "statePausedSubStateLockMode"
+    modbus_data[49200] = code
+    await _refresh(hass, freezer)
+    assert hass.states.get(PAUSE).state == expected
+
+
+@pytest.mark.parametrize(
     ("raw", "expected"),
     [
         ("statePausedSubStateManual", STATE_ON),
@@ -94,17 +119,80 @@ async def test_pause_charging(
         ("", STATE_OFF),
     ],
 )
-async def test_pause_state(
+async def test_pause_state_from_rest_without_modbus(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
+    modbus_data: dict,
     evse_list: list,
     freezer: FrozenDateTimeFactory,
     raw: str,
     expected: str,
 ) -> None:
+    """Without an EVSE status the REST list is used."""
+    del modbus_data[49200]
     evse_list[0]["state"] = raw
     await _refresh(hass, freezer)
     assert hass.states.get(PAUSE).state == expected
+
+
+async def test_pause_state_from_rest_with_two_wallboxes(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    modbus_data: dict,
+    evse_list: list,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The Modbus block belongs to one wallbox only: REST decides then."""
+    modbus_data[49200] = 14
+    evse_list[0]["state"] = "stateCharging"
+    # offline: the coordinator skips its details, which the mock doesn't have
+    evse_list.append({"label": "Second", "uuid": "second", "state": "stateOffline"})
+    await _refresh(hass, freezer)
+    assert hass.states.get(PAUSE).state == STATE_OFF
+
+
+async def test_pause_shows_request_until_confirmed(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    modbus_data: dict,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """After a command the requested state stays until the KSEM confirms it.
+
+    Before, the first read after the command still had the old state and the
+    switch flipped back for up to a minute.
+    """
+    modbus_data[49200] = 10
+    await _call(hass, SERVICE_TURN_ON, PAUSE)
+    assert hass.states.get(PAUSE).state == STATE_ON
+    # the KSEM has not switched yet: still shown as requested
+    freezer.tick(timedelta(seconds=11))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(PAUSE).state == STATE_ON
+    # confirmed: from now on the reported state counts again
+    modbus_data[49200] = 14
+    await _refresh(hass, freezer)
+    assert hass.states.get(PAUSE).state == STATE_ON
+    modbus_data[49200] = 10
+    await _refresh(hass, freezer)
+    assert hass.states.get(PAUSE).state == STATE_OFF
+
+
+async def test_pause_request_expires(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    modbus_data: dict,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A command the KSEM never confirms is no longer shown after 60 s."""
+    modbus_data[49200] = 17  # Lock Mode: a pause does not show as manual
+    await _call(hass, SERVICE_TURN_ON, PAUSE)
+    assert hass.states.get(PAUSE).state == STATE_ON
+    await _refresh(hass, freezer)
+    assert hass.states.get(PAUSE).state == STATE_ON
+    await _refresh(hass, freezer)
+    assert hass.states.get(PAUSE).state == STATE_OFF
 
 
 async def test_pause_unavailable_when_wallbox_gone(

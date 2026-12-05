@@ -355,7 +355,7 @@
         "name": "Voltage {phase}"
       },
       "wallbox_state": {
-        "name": "State"
+        "name": "Raw state"
       }
     },
     "switch": {

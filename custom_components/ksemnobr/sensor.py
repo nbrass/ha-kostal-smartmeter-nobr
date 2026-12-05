@@ -271,6 +271,11 @@ class KsemWallboxSensor(KsemWallboxEntity, SensorEntity):
     """
 
     _attr_translation_key = "wallbox_state"
+    # Untranslated KSEM text ("Connected", "Paused" ...): the Modbus "Status"
+    # and "EVSE status" show the same, translated. On the device it read
+    # "Connected" without a car, so it is not the vehicle state.
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
 
     def __init__(
         self,
@@ -342,6 +347,18 @@ class KsemObisModbusSensor(KsemEntity[KsemModbusCoordinator], SensorEntity):
         elif device_class or spec.get("unit"):
             self._attr_state_class = SensorStateClass.MEASUREMENT
         # Codes without a unit (charge mode, curtailment flag): no statistics
+        if (precision := spec.get("display_precision")) is not None:
+            self._attr_suggested_display_precision = precision
+        if suggested_unit := spec.get("suggested_unit"):
+            self._attr_suggested_unit_of_measurement = suggested_unit
+
+    @property
+    def available(self) -> bool:
+        # A register the KSEM refuses (its firmware lacks it) is unavailable,
+        # not "unknown"
+        return super().available and not self.coordinator.modbus_client.is_unsupported(
+            self._address
+        )
 
     @property
     def native_value(self) -> Any:

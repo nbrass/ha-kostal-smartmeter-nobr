@@ -2,20 +2,33 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import KsemClient
-from .coordinator import KsemConfigEntry, KsemWallboxCoordinator
+from .coordinator import (
+    KsemConfigEntry,
+    KsemModbusCoordinator,
+    KsemWallboxCoordinator,
+)
 from .entity import KsemEntity, KsemWallboxEntity, ksem_command
 from .helper import setup_wallbox_entities
 
 # Writes go to one device: one at a time
 PARALLEL_UPDATES = 1
+
+# Manufacturer-independent EVSE status (Modbus 49200): paused by the user
+EVSE_STATUS = 49200
+EVSE_PAUSED_MANUAL = 14
+# How long the switch shows the requested state until the KSEM confirms it.
+# On the device the EVSE status followed a pause command within about 30 s.
+PENDING_SECONDS = 60
 
 
 async def async_setup_entry(
@@ -33,7 +46,12 @@ async def async_setup_entry(
         ]
         entities.extend(
             KsemChargePauseSwitch(
-                coordinator, data.client, device_info, entry.entry_id, evse["uuid"]
+                coordinator,
+                data.modbus,
+                data.client,
+                device_info,
+                entry.entry_id,
+                evse["uuid"],
             )
             for evse in (coordinator.data or {}).get("evse") or []
             if evse.get("uuid")
@@ -47,6 +65,7 @@ class BatteryUsageSwitch(KsemWallboxEntity, SwitchEntity):
     """Whether the home battery may charge the car in the PV modes."""
 
     _attr_translation_key = "battery_usage_during_pv"
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self,
@@ -84,21 +103,43 @@ class BatteryUsageSwitch(KsemWallboxEntity, SwitchEntity):
 
 
 class KsemChargePauseSwitch(KsemEntity[KsemWallboxCoordinator], SwitchEntity):
-    """Pause charging of one wallbox."""
+    """Pause charging of one wallbox.
+
+    On = the user paused charging. The state comes from the Modbus EVSE
+    status (read every 10 s, "paused manually"), not from the REST wallbox
+    list: that one is read every 30 s and contains "Paused" for every kind
+    of pause, Lock Mode included. With several wallboxes the Modbus block
+    belongs to one of them only, so the REST list is used then.
+
+    After a command the switch shows the requested state until the KSEM
+    confirms it, at most PENDING_SECONDS; before, it flipped back for up to
+    a minute because the first read after the command still had the old
+    state.
+    """
 
     _attr_translation_key = "pause_charging"
 
     def __init__(
         self,
         coordinator: KsemWallboxCoordinator,
+        modbus: KsemModbusCoordinator,
         client: KsemClient,
         device_info: DeviceInfo,
         entry_id: str,
         uuid: str,
     ) -> None:
         super().__init__(coordinator, device_info, f"{entry_id}_pause_{uuid}")
+        self._modbus = modbus
         self._client = client
         self._uuid = uuid
+        # (requested state, monotonic deadline) while a command is unconfirmed
+        self._pending: tuple[bool, float] | None = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._modbus.async_add_listener(self._handle_coordinator_update)
+        )
 
     def _evse(self) -> dict[str, Any] | None:
         for wb in (self.coordinator.data or {}).get("evse") or []:
@@ -106,26 +147,47 @@ class KsemChargePauseSwitch(KsemEntity[KsemWallboxCoordinator], SwitchEntity):
                 return wb
         return None
 
+    def _reported(self) -> bool | None:
+        """The pause state as the KSEM reports it."""
+        wb = self._evse()
+        if not wb:
+            return None
+        evses = (self.coordinator.data or {}).get("evse") or []
+        code = (self._modbus.data or {}).get(EVSE_STATUS)
+        if len(evses) == 1 and self._modbus.last_update_success and code is not None:
+            return int(code) == EVSE_PAUSED_MANUAL
+        return "Paused" in (wb.get("state") or "")
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        if self._pending is not None:
+            wanted, deadline = self._pending
+            if self._reported() == wanted or time.monotonic() > deadline:
+                self._pending = None
+        super()._handle_coordinator_update()
+
     @property
     def available(self) -> bool:
         return super().available and self._evse() is not None
 
     @property
     def is_on(self) -> bool | None:
-        wb = self._evse()
-        if not wb:
-            return None
-        # Unchanged from upstream: any "Paused" in the raw state. Whether a
-        # sub-state like "...SubStatePaused..." exists is not verified yet.
-        return "Paused" in (wb.get("state") or "")
+        if self._pending is not None:
+            return self._pending[0]
+        return self._reported()
+
+    async def _set_pause(self, pause: bool) -> None:
+        await self._client.set_pause_charging(self._uuid, pause)
+        self._pending = (pause, time.monotonic() + PENDING_SECONDS)
+        self.async_write_ha_state()
+        await self._modbus.async_request_refresh()
+        await self.coordinator.async_request_refresh()
 
     @ksem_command
     async def async_turn_on(self, **kwargs: Any) -> None:
         # Switch on = pause active
-        await self._client.set_pause_charging(self._uuid, True)
-        await self.coordinator.async_request_refresh()
+        await self._set_pause(True)
 
     @ksem_command
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._client.set_pause_charging(self._uuid, False)
-        await self.coordinator.async_request_refresh()
+        await self._set_pause(False)

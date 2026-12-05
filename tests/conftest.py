@@ -224,6 +224,7 @@ def mock_modbus(modbus_data: dict[int, Any]) -> Generator[AsyncMock]:
     ) as client_cls:
         client = client_cls.return_value
         client.read_all.return_value = modbus_data
+        client.is_unsupported.return_value = False
         yield client
 
 
