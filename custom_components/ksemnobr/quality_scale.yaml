@@ -7,8 +7,11 @@ rules:
     comment: No custom actions.
   appropriate-polling: done
   brands:
-    status: todo
-    comment: No icon or logo yet.
+    status: done
+    comment: >-
+      Own icon in brand/ (served locally by recent Home Assistant releases,
+      checked in 2026.10; custom integrations are not in home-assistant/brands). No logo: the
+      icon is used instead.
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done

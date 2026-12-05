@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.number import NumberEntity
-from homeassistant.const import PERCENTAGE
+from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -61,6 +61,8 @@ class KsemQuotaNumber(KsemWallboxEntity, NumberEntity):
     _attr_native_min_value = 0
     _attr_native_max_value = 100
     _attr_native_unit_of_measurement = PERCENTAGE
+    # Set once, not in daily use: kept out of the controls of auto dashboards
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self,

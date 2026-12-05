@@ -11,6 +11,7 @@ from typing import Any
 import homeassistant.util.dt as dt_util
 from aiohttp import WSMsgType
 from homeassistant.components.select import SelectEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -91,6 +92,8 @@ class KsemPhaseSwitchSelect(KsemWallboxEntity, SelectEntity):
     """Phase switching (only one wallbox)."""
 
     _attr_translation_key = "phase_switching"
+    # Set once, not in daily use: kept out of the controls of auto dashboards
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self,
@@ -146,6 +149,7 @@ class KsemMinChargingPowerSelect(KsemWallboxEntity, SelectEntity):
     """
 
     _attr_translation_key = "min_charging_power"
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, entry_id: str, data: KsemData, device_info: DeviceInfo) -> None:
         # Same unique ID as the old number entity

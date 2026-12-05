@@ -92,9 +92,16 @@ def test_register_map_consistent() -> None:
 
 
 class FakeResult:
-    def __init__(self, registers: list[int] | None, error: bool = False) -> None:
+    def __init__(
+        self,
+        registers: list[int] | None,
+        error: bool = False,
+        exception_code: int | None = None,
+    ) -> None:
         self.registers = registers
-        self._error = error
+        self._error = error or exception_code is not None
+        if exception_code is not None:
+            self.exception_code = exception_code
 
     def isError(self) -> bool:
         return self._error
@@ -268,6 +275,65 @@ async def test_single_value_block_not_split(fake) -> None:
     FakeModbusClient.instances[0].answers = {2: FakeResult(None, error=True)}
     await client.read_all()
     assert client._split == set()
+
+
+async def test_illegal_address_not_asked_again(fake, freezer) -> None:
+    """A register refused with ILLEGAL_DATA_ADDRESS is skipped for an hour.
+
+    On a KSEM G2 41168/41169 were refused every 10 s.
+    """
+    client = KsemModbusClient("h")
+    await client.connect()
+    raw = FakeModbusClient.instances[0]
+    raw.answers = {2: FakeResult(None, exception_code=2)}
+    assert await client.read_all() == {0: 0, 4: 0}
+    assert client.is_unsupported(2)
+    assert not client.is_unsupported(0)
+    raw.reads.clear()
+    await client.read_all()
+    assert [a for a, _ in raw.reads] == [0, 4]
+    # asked again after an hour; an answer makes it supported again
+    freezer.tick(modbus_helper.UNSUPPORTED_RETRY_SECONDS + 1)
+    assert not client.is_unsupported(2)
+    raw.answers = {}
+    raw.reads.clear()
+    assert await client.read_all() == {0: 0, 2: 0, 4: 0}
+    assert [a for a, _ in raw.reads] == [0, 2, 4]
+    assert client.unsupported == {}
+
+
+async def test_illegal_address_in_merged_block(fake) -> None:
+    """Values of a refused merged block are dropped one by one."""
+    client = KsemModbusClient("h")
+    await client.connect()
+    raw = FakeModbusClient.instances[0]
+    raw.answers = {
+        0: FakeResult(None, exception_code=2),
+        2: FakeResult(None, exception_code=2),
+        4: FakeResult([3]),
+    }
+    merged = group_register_blocks(SMALL_MAP, merge_contiguous=True)
+    with patch.object(modbus_helper, "BLOCKS", merged):
+        assert await client.read_all() == {4: 30}
+        # the merged request at 0 is refused too, but only singles count
+        assert set(client.unsupported) == {0, 2}
+        raw.reads.clear()
+        await client.read_all()
+    assert [a for a, _ in raw.reads] == [4]
+
+
+@pytest.mark.parametrize("code", [None, 4])
+async def test_other_errors_asked_again(fake, code: int | None) -> None:
+    """Only ILLEGAL_DATA_ADDRESS marks a register unsupported."""
+    client = KsemModbusClient("h")
+    await client.connect()
+    raw = FakeModbusClient.instances[0]
+    raw.answers = {2: FakeResult(None, error=True, exception_code=code)}
+    await client.read_all()
+    assert client.unsupported == {}
+    raw.reads.clear()
+    await client.read_all()
+    assert [a for a, _ in raw.reads] == [0, 2, 4]
 
 
 async def test_no_result_skipped(fake) -> None:

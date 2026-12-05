@@ -355,7 +355,7 @@
         "name": "Spannung {phase}"
       },
       "wallbox_state": {
-        "name": "Zustand"
+        "name": "Rohzustand"
       }
     },
     "switch": {

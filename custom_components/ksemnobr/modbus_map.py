@@ -773,6 +773,9 @@ SENSOR_DEFINITIONS = {
     49258: {
         "name": "Session duration",
         "unit": "s",
+        # Shown in whole minutes ("85 min" instead of "5.117,00 s")
+        "suggested_unit": "min",
+        "display_precision": 0,
         "scale": 1,
         "type": "uint64",
         "device_class": "duration",
@@ -903,6 +906,9 @@ SENSOR_DEFINITIONS = {
         "device_class": "enum",
         "map": CHARGE_MODES,
         "device": "wallbox",
+        # Refused by a KSEM G2 (ILLEGAL_DATA_ADDRESS, Dec 2026); the charge mode
+        # select and 40994 cover it
+        "enabled_default": False,
     },
     41169: {
         # Mode of the current Time Mode slot

@@ -83,7 +83,7 @@ async def test_devices(
         e.entity_id for e in er.async_entries_for_device(entity_registry, wallbox.id)
     }
     assert {
-        "sensor.wallbox_state",
+        "sensor.wallbox_raw_state",
         "sensor.wallbox_status",
         "sensor.wallbox_charging_power",
         "select.wallbox_charge_mode",
@@ -110,7 +110,7 @@ async def test_details_do_not_overwrite_list(
     assert wb["state"] == "stateFinishedSubStateChargingEnabled"
     assert wb["label"] == "Wallbox"
     assert wb["serial"] == "WB123"
-    assert hass.states.get("sensor.wallbox_state").state == "Finished"
+    assert hass.states.get("sensor.wallbox_raw_state").state == "Finished"
 
 
 @pytest.mark.parametrize(
@@ -234,7 +234,7 @@ async def test_system_without_wallbox(
     # Wallbox registers stay on the meter instead of a missing device
     assert hass.states.get("sensor.smartmeter_charging_power") is not None
     assert hass.states.get("binary_sensor.smartmeter_vehicle_connected") is not None
-    assert hass.states.get("sensor.wallbox_state") is None
+    assert hass.states.get("sensor.wallbox_raw_state") is None
 
 
 @pytest.mark.parametrize(
@@ -284,7 +284,7 @@ async def test_details_failure_marks_wallbox_unavailable(
     assert wb["available"] is False
     assert wb["details"] is None
     # The list itself is fine, so the state sensor still works
-    assert hass.states.get("sensor.wallbox_state").state == "Connected"
+    assert hass.states.get("sensor.wallbox_raw_state").state == "Connected"
     assert hass.states.get("switch.wallbox_pause_charging").state == "off"
     assert hass.states.get("number.wallbox_min_pv_power").state == STATE_UNAVAILABLE
 
@@ -354,14 +354,14 @@ async def test_wallbox_appears_later(
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     assert mock_config_entry.state is ConfigEntryState.LOADED
-    assert hass.states.get("sensor.wallbox_state") is None
+    assert hass.states.get("sensor.wallbox_raw_state") is None
     assert hass.states.get("select.wallbox_charge_mode") is None
 
     listed = True
     await _refresh(hass, freezer)
     await _refresh(hass, freezer)
 
-    assert hass.states.get("sensor.wallbox_state").state == "Finished"
+    assert hass.states.get("sensor.wallbox_raw_state").state == "Finished"
     assert hass.states.get("select.wallbox_charge_mode") is not None
     # The late wallbox device is linked to the meter as well
     entry_id = mock_config_entry.entry_id
@@ -404,7 +404,7 @@ async def test_coordinator_failures_make_entities_unavailable(
 
     for entity_id in (
         "sensor.smartmeter_cpu_load",
-        "sensor.wallbox_state",
+        "sensor.wallbox_raw_state",
         "sensor.smartmeter_active_power_import",
         "select.wallbox_charge_mode",
         "switch.wallbox_pause_charging",
@@ -431,7 +431,7 @@ async def test_modbus_down_at_setup(
         == STATE_UNAVAILABLE
     )
     assert hass.states.get("sensor.wallbox_evse_status").state == STATE_UNAVAILABLE
-    assert hass.states.get("sensor.wallbox_state").state == "Finished"
+    assert hass.states.get("sensor.wallbox_raw_state").state == "Finished"
 
 
 async def test_remove_device(
