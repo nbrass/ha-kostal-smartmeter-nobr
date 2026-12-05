@@ -96,9 +96,10 @@ quotas are pushed by the KSEM over a WebSocket.
 
 Values most users don't need are created **disabled**; enable them on the
 device page: per-phase values of the meter, reactive and apparent power and
-energy, power factor, frequency, CPU/memory of the KSEM, the active charge
-mode, the Time Mode slot mode, the inverter control value sum, the REST
-per-phase charging power and the current limits of the wallbox.
+energy, power factor, frequency, CPU/memory of the KSEM, the active and the
+configured charge mode, the Time Mode slot mode, the inverter control value
+sum, the raw REST wallbox state, the REST per-phase charging power and the
+current limits of the wallbox.
 
 | Entity | Source | Notes |
 |---|---|---|
@@ -107,14 +108,15 @@ per-phase charging power and the current limits of the wallbox.
 | `sensor.smartmeter_sum_*`, `sensor.smartmeter_grid_power_total`, `sensor.smartmeter_system_state_of_charge` | Modbus | KOSTAL "sum" registers |
 | `sensor.smartmeter_cpu_load`, `_cpu_temperature`, memory | REST, 30 s | diagnostic |
 | `binary_sensor.wallbox_vehicle_connected` | Modbus | on while a vehicle is plugged in (EVSE status not "no vehicle") |
-| `binary_sensor.wallbox_charging` | Modbus | on while the vehicle charges (EVSE status "charging"; for the first minute or so after the start the status is "probing" while current already flows) |
+| `binary_sensor.wallbox_charging` | Modbus | on while the vehicle charges (EVSE status "charging"; at the start the status can be "probing" for a short time while current already flows) |
 | `sensor.wallbox_evse_status` | Modbus | enum, register 49200: `no_vehicle`, `charging`, `probing`, `paused_control`, `paused_manual`, `paused_lock_mode`, `finished_charging_enabled`, `error_communication`, … |
 | `sensor.wallbox_status` | Modbus | enum, register 49206: `no_vehicle`, `connected`, `paused`, `probing`, `charging`, `communication_error`, `service_mode`, `unknown` |
 | `sensor.wallbox_error_code` | Modbus | diagnostic, event ID of the wallbox, `0` = no error (see [Troubleshooting](#-troubleshooting)) |
 | `sensor.wallbox_configured_charge_mode` | Modbus | disabled; enum: `lock`, `power`, `solar_pure`, `solar_plus`, `time`, `none` (no comfort functions). Unavailable where the KSEM refuses the register |
 | `sensor.wallbox_raw_state` | REST | disabled, diagnostic; untranslated KSEM text, e.g. `Connected`, `Charging`; sub-state as attribute |
-| `sensor.wallbox_charging_power`, `_charged_energy`, `_session_duration` (shown in minutes), charging current per phase | Modbus | |
-| `sensor.wallbox_available_charging_power`, `sensor.wallbox_charging_power_l1/l2/l3` | REST | curtailment details as attributes |
+| `sensor.wallbox_charging_power`, `_charged_energy`, `_session_duration` (shown in minutes on new installations), charging current per phase | Modbus | |
+| `sensor.wallbox_available_charging_power` | REST | curtailment details as attributes |
+| `sensor.wallbox_charging_power_l1/l2/l3` | REST | disabled; showed 0 W while charging in Power Mode, use the Modbus charging power and currents instead |
 | `select.wallbox_charge_mode` | WebSocket / REST | `lock`, `power`, `solar_pure`, `solar_plus` (shown as Lock/Power/Solar Pure/Solar Plus Mode) |
 | `select.wallbox_min_charging_power` | WebSocket / REST | configuration; Solar Plus mode: `minimum`, `percent_50`, `percent_75`, `maximum` of the vehicle's charging power (the only steps the KSEM offers) |
 | `number.wallbox_min_pv_power` | WebSocket / REST | configuration; Solar Plus mode: share of PV power before charging starts, 0–100 % in steps of 10 |
@@ -137,20 +139,28 @@ using `automatic`.
 
 ### Not verified on a device
 
-- The REST value `EvChargingPower` is documented in mW (see [api.md](api.md));
-  the per-phase charging power sensors report it as W. (The Modbus charging
-  power, register 49246, is documented in mW and converted to W.)
+- The REST value `EvChargingPower` (per-phase charging power sensors) is
+  documented in mW (see [api.md](api.md)) and reported as W. On a KSEM G2 it
+  stayed 0 while charging in Power Mode, so the unit could not be checked;
+  whether it is filled in the solar modes is open.
 - That the error code register (49202) carries the event IDs of the ENECTOR
   manual (only `0` seen so far).
 - *Pause charging* with several wallboxes: the Modbus block belongs to one of
   them, so the switch falls back to `Paused` in the raw REST state.
 
-Seen on a KSEM G2 with an ENECTOR AC 3.7/11 (Dec 2026): vehicle connected,
-charging, probing, Lock Mode, Power Mode, pausing and resuming; the Modbus
-charging power (about 10.6 kW on three phases) is plausible against the meter. The KSEM
-refuses 41168/41169 (configured charge mode) with ILLEGAL_DATA_ADDRESS; the
-integration then stops asking for an hour and shows the sensors as
-unavailable.
+Seen on a KSEM G2 with an ENECTOR AC 3.7/11 (Dec 2026):
+
+- Plugged in while in Lock Mode: EVSE status "paused, waiting for the charge
+  to start". Switching to Power Mode: charging about 10 s later.
+- Switching to Lock Mode while charging: "paused (control)", the power ramps
+  down to 0 W within about a minute; *Pause charging* stays off.
+- Pausing and resuming: "paused manually", then charging again.
+- The Modbus charging power (about 10.6 kW on three phases at 3 × 15.1 A) is
+  plausible against the meter. The Modbus charging power register (49246)
+  is in mW as documented.
+- The KSEM refuses 41168/41169 (configured charge mode) with
+  ILLEGAL_DATA_ADDRESS; the integration then asks only once an hour and shows
+  the sensors as unavailable.
 
 Reports with real values are welcome.
 
@@ -169,7 +179,8 @@ wallbox UUIDs are removed.
   mapping) the block may belong to another wallbox.
 - *Time Mode* can't be selected: the value the KSEM sends for it is not
   documented. While it is active the charge mode select is unknown (with a
-  warning in the log); `sensor.wallbox_configured_charge_mode` shows `time`.
+  warning in the log); the disabled `sensor.smartmeter_active_charge_mode`
+  (40994) shows `time`.
 - Modbus with TLS (port 802) is not supported.
 - Discovery uses the KSEM's SHIP announcement (`_ship._tcp`, model
   `KSEM*`); the number in it is taken as the serial. Seen on a KSEM G2.
@@ -179,7 +190,8 @@ wallbox UUIDs are removed.
 
 ## 💡 Examples
 
-Notification when the car is plugged in, with the current charge mode:
+Notification when the car is plugged in, with the current charge mode (the
+select's state is the option key, e.g. `lock`):
 
 ```yaml
 alias: Car plugged in
@@ -193,7 +205,7 @@ actions:
     data:
       title: Car plugged in
       message: >-
-        Charge mode: {{ states('sensor.wallbox_configured_charge_mode') }}
+        Charge mode: {{ states('select.wallbox_charge_mode') }}
 mode: single
 ```
 

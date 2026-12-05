@@ -233,8 +233,9 @@ class KsemEvseChargingPowerSensor(KsemEntity[KsemWallboxCoordinator], SensorEnti
     """Charging power of one phase from the e-mobility state.
 
     TODO: api.md documents EvChargingPower in mW, this sensor reports the raw
-    value as W. Compare with the Modbus "Charging power" while a car charges
-    before relying on it.
+    value as W. On a KSEM G2 it stayed 0 while charging in Power Mode (Dec
+    2026), so the unit is still unchecked; the Modbus "Charging power" and
+    currents are correct.
     """
 
     _attr_translation_key = "charging_power_phase"
