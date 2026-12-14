@@ -42,8 +42,8 @@ Add `https://github.com/nbrass/ha-kostal-smartmeter-nobr` as a custom
 repository of type *Integration*, then download **Kostal Smartmeter NoBr**
 and restart Home Assistant:
 
-- Home Assistant 2026.11 and later: in the Marketplace (which replaced HACS),
-  list *Custom repositories*.
+- Home Assistant 2026.11 and later: *Marketplace* (which replaced HACS) →
+  *⋮* (top right) → *Custom repositories*.
 - Older versions with HACS: *⋮ → Custom repositories*, or the button below.
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=nbrass&repository=ha-kostal-smartmeter-nobr&category=Integration)
