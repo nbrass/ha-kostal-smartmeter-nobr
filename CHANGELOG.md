@@ -40,8 +40,9 @@ are kept.
   shown together with the device name, e.g. "Smartmeter Active power import"
   or "Wallbox Charging power". The OBIS "+/-" suffixes are spelled out as
   "import/export". **Existing installations keep their entity IDs**; new
-  installations get IDs like `sensor.smartmeter_active_power_import`,
-  `sensor.wallbox_charging_power` and `select.wallbox_charge_mode`.
+  installations get IDs built from the device and entity names (see below),
+  e.g. `sensor.smartmeter_active_power_import` or, for a wallbox device named
+  "Wallbox", `select.wallbox_charge_mode`.
 - The wallbox device is named after its label in the KSEM (fallback
   "Wallbox") and is linked to the Smartmeter device (by device ID; the
   identifier form `via_device` stops working in Home Assistant 2027.8 and is
@@ -58,9 +59,12 @@ are kept.
 - Routine log messages moved from info/warning to debug. A dropped charge mode
   WebSocket is reported once per outage instead of every 30 seconds.
 - Entity names are translated (English, German) via translation keys; icons
-  come from `icons.json`. Home Assistant derives the entity ID of a new entity
-  from its name in the system language (e.g. `…_fahrzeug_verbunden` on a
-  German system); existing entities keep their IDs.
+  come from `icons.json`. Home Assistant builds the entity ID of a new entity
+  from the device name and the entity name in the system language, with the
+  area in front if one is chosen in the setup dialog (e.g.
+  `binary_sensor.stromverteilung_enector_fahrzeug_verbunden` for a wallbox
+  device *Enector* in the area *Stromverteilung* on a German system);
+  existing entities keep their IDs.
 - *Pause charging* shows a pause by the user only (EVSE status "paused
   manually", Modbus, every 10 s). Before, it showed any pause from the REST
   wallbox list, read every 30 s: it was on in Lock Mode, and after switching
