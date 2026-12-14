@@ -36,13 +36,17 @@ G3 (MDC) is not supported by KOSTAL.
 
 ## 📁 Installation
 
-### 📦 HACS (custom repository)
+### 📦 Marketplace / HACS (custom repository)
+
+Add `https://github.com/nbrass/ha-kostal-smartmeter-nobr` as a custom
+repository of type *Integration*, then download **Kostal Smartmeter NoBr**
+and restart Home Assistant:
+
+- Home Assistant 2026.11 and later: in the Marketplace (which replaced HACS),
+  list *Custom repositories*.
+- Older versions with HACS: *⋮ → Custom repositories*, or the button below.
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=nbrass&repository=ha-kostal-smartmeter-nobr&category=Integration)
-
-Or in HACS: *⋮ → Custom repositories*, add
-`https://github.com/nbrass/ha-kostal-smartmeter-nobr` with type *Integration*,
-then download **Kostal Smartmeter NoBr** and restart Home Assistant.
 
 ### 🧰 Manual installation
 
@@ -75,21 +79,23 @@ Slave* on, **encryption (TLS) off** (port 502, unit 1).
 
 *Settings → Devices & services → Kostal Smartmeter NoBr → ⋮ → Delete*.
 This removes the devices and entities; their history stays in the database
-until it is purged. If installed via HACS, also remove the repository there,
-otherwise delete `custom_components/ksemnobr/`, then restart Home Assistant.
+until it is purged. If installed via the Marketplace or HACS, also remove the
+custom repository there, otherwise delete `custom_components/ksemnobr/`, then restart Home Assistant.
 A wallbox the KSEM no longer lists can be deleted on its device page.
 
 ---
 
 ## 🔧 What you get
 
-Devices: **Smartmeter** and, if the KSEM knows a wallbox, **Wallbox**
-(named after its label in the KSEM). Entity IDs below are those of a new
-installation with the default device names on an English system. Entity
-names are translated (English, German); Home Assistant derives the entity ID
-of a new entity from its name in the system language, so a German system gets
-e.g. `binary_sensor.wallbox_fahrzeug_verbunden`. Automations should use the
-IDs shown on the device page.
+Devices: **Smartmeter** and, if the KSEM knows a wallbox, a wallbox device
+named after its label in the KSEM (**Wallbox** if it has none). Entity names
+are translated (English, German). Home Assistant builds the entity ID of a
+new entity from the device name and the entity name in the system language,
+and puts the area in front if one is chosen in the setup dialog: e.g. a
+wallbox device *Enector* in the area *Stromverteilung* on a German system got
+`binary_sensor.stromverteilung_enector_fahrzeug_verbunden`. The entity IDs
+below only show the pattern (devices *Smartmeter* and *Wallbox*, no area,
+English). Automations should use the IDs shown on the device page.
 
 Data is polled: Modbus every 10 s, REST every 30 s. The charge mode and its
 quotas are pushed by the KSEM over a WebSocket.
@@ -158,7 +164,8 @@ Seen on a KSEM G2 with an ENECTOR AC 3.7/11 (Dec 2026):
 - The Modbus charging power (about 10.6 kW on three phases at 3 × 15.1 A) is
   plausible against the meter. The Modbus charging power register (49246)
   is in mW as documented.
-- The KSEM refuses 41168/41169 (configured charge mode) with
+- The KSEM refuses 41168/41169 (configured charge mode, Time Mode charge
+  mode) with
   ILLEGAL_DATA_ADDRESS; the integration then asks only once an hour and shows
   the sensors as unavailable.
 
@@ -267,8 +274,11 @@ issue.
 
 ## 🧪 Development
 
+Use Python 3.14: the pinned test requirements bring Home Assistant 2026.10,
+which is not available for newer Python versions.
+
 ```bash
-python3 -m venv .venv
+python3.14 -m venv .venv
 .venv/bin/pip install -r requirements_test.txt
 .venv/bin/ruff check custom_components tests
 .venv/bin/pytest --cov=custom_components/ksemnobr --cov-branch --cov-report=term-missing
