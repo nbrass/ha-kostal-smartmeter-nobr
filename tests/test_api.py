@@ -17,6 +17,7 @@ from custom_components.ksemnobr.api import (
     ChargeModeUnknown,
     InvalidAuth,
     KsemClient,
+    SolarPlusNotActive,
     Tokens,
 )
 
@@ -336,7 +337,7 @@ class TestSetChargeMode:
     async def test_solar_plus_after_lock_in_the_web_interface(
         self, client: KsemClient, aioclient_mock: AiohttpClientMocker
     ) -> None:
-        """Before 0.7.1 this sent 0 % for both and lost the real values."""
+        """Before 0.7.1 this sent 0 % for both."""
         client.last_chargemode = {
             "mode": "lock",
             "mincharginpowerquota": 0,
@@ -350,26 +351,25 @@ class TestSetChargeMode:
         assert payload["mincharginpowerquota"] == 75
         assert payload["minpvpowerquota"] == 60
 
-    async def test_quota_changed_in_another_mode(
-        self, client: KsemClient, aioclient_mock: AiohttpClientMocker
+    @pytest.mark.parametrize("mode", ["lock", "grid", "pv"])
+    @pytest.mark.parametrize("quota", ["mincharginpowerquota", "minpvpowerquota"])
+    async def test_quota_refused_in_another_mode(
+        self,
+        client: KsemClient,
+        aioclient_mock: AiohttpClientMocker,
+        mode: str,
+        quota: str,
     ) -> None:
-        """It is kept for Solar Plus; the active mode stays as it is."""
-        client.last_chargemode = {
-            "mode": "pv",
-            "mincharginpowerquota": 0,
-            "minpvpowerquota": 100,
+        """The KSEM would drop the value (seen on firmware 2.8.1)."""
+        client.last_chargemode = last = {
+            "mode": mode,
             "lastminchargingpowerquota": 75,
             "lastminpvpowerquota": 60,
         }
-        await client.set_charge_mode(minpvpowerquota=20)
-        assert self._payload(aioclient_mock) == {
-            "mode": "pv",
-            "mincharginpowerquota": 0,
-            "minpvpowerquota": 100,
-            "lastminchargingpowerquota": 75,
-            "lastminpvpowerquota": 20,
-            "controlledby": 0,
-        }
+        with pytest.raises(SolarPlusNotActive):
+            await client.set_charge_mode(**{quota: 0})
+        assert aioclient_mock.call_count == 0
+        assert client.last_chargemode == last
 
     async def test_cache_untouched_when_refused(
         self, client: KsemClient, aioclient_mock: AiohttpClientMocker

@@ -125,7 +125,7 @@ current limits of the wallbox.
 | `sensor.wallbox_charging_power_l1/l2/l3` | REST | disabled; showed 0 W while charging in Power Mode on a KSEM G2, use the Modbus charging power and currents instead |
 | `select.wallbox_charge_mode` | WebSocket / REST | `lock`, `power`, `solar_pure`, `solar_plus` (shown as Lock/Power/Solar Pure/Solar Plus Mode) |
 | `select.wallbox_min_charging_power` | WebSocket / REST | configuration; Solar Plus mode: `minimum`, `percent_50`, `percent_75`, `maximum` of the vehicle's charging power (the only steps the KSEM offers) |
-| `number.wallbox_min_pv_power` | WebSocket / REST | configuration; Solar Plus mode: share of PV power before charging starts, 0–100 % in steps of 10. Like the minimum charging power it shows the Solar Plus value in every mode |
+| `number.wallbox_min_pv_power` | WebSocket / REST | configuration; Solar Plus mode: share of PV power before charging starts, 0–100 % in steps of 10 |
 | `select.wallbox_phase_switching` | REST | configuration; `three_phases`, `one_phase`, `automatic` |
 | `switch.wallbox_pause_charging` | REST / Modbus | on while charging is paused by the user (EVSE status `paused_manual`); after a command it shows the requested state until the KSEM confirms it (at most 60 s) |
 | `switch.wallbox_battery_usage_during_pv` | REST | configuration; whether the wallbox may use the home battery (see [below](#battery-usage)). Unavailable if the KSEM does not offer the setting |
@@ -137,6 +137,12 @@ The charge mode and the quotas are only sent by the KSEM when they change.
 Until the first message after a (re)start they are unknown, and changing a
 quota is refused, so the integration never overwrites the charge mode with a
 guess.
+
+The minimum charging power and the minimum PV power show the Solar Plus values
+in every charge mode, but can only be changed while Solar Plus Mode is active;
+otherwise the change is refused with an error. The KSEM (seen on firmware
+2.8.1) drops values sent in another mode and restores the last ones when Solar
+Plus is selected.
 
 **Phase switching** interrupts charging for about 3 minutes; the select shows
 the new value meanwhile. KOSTAL warns that some vehicles do not support a
@@ -164,7 +170,6 @@ setting is locked to off; switching it on in Home Assistant gives an error.
 
 ### Not verified on a device
 
-- Battery usage and the Solar Plus quotas as written since 0.7.1.
 - The REST value `EvChargingPower` (per-phase charging power sensors) is in mW
   according to the KSEM web interface and converted to W. On a KSEM G2 it stayed
   0 while charging in Power Mode; whether it is filled in the solar modes is

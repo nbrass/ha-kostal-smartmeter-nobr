@@ -386,6 +386,9 @@
     "modbus_failed": {
       "message": "Error reading the KSEM via Modbus TCP: {error}"
     },
+    "solar_plus_not_active": {
+      "message": "The KSEM only accepts this value while Solar Plus Mode is active. Select Solar Plus Mode first, then change the value. The KSEM keeps it for the next time."
+    },
     "update_failed": {
       "message": "Error reading data from the KSEM: {error}"
     },

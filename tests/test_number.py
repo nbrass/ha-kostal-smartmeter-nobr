@@ -138,12 +138,13 @@ async def test_quota_keeps_mode(
     assert cache["mode"] == "hybrid"
 
 
-async def test_quota_shows_solar_plus_value_in_other_modes(
+async def test_quota_in_other_modes(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
+    mock_ksem: AiohttpClientMocker,
     mock_websocket: FakeSession,
 ) -> None:
-    """Lock Mode has 0 %, the Solar Plus value is in "last..."."""
+    """Lock Mode: the Solar Plus value is shown, but can't be changed."""
     await ws_settle(hass)
     mock_websocket.ws.push_json(
         {
@@ -158,6 +159,13 @@ async def test_quota_shows_solar_plus_value_in_other_modes(
         }
     )
     await ws_settle(hass)
+    assert hass.states.get(MIN_PV).state == "60"
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _set(hass, MIN_PV, 50)
+    assert err.value.translation_key == "solar_plus_not_active"
+    assert err.value.translation_domain == DOMAIN
+    assert _puts(mock_ksem) == []
     assert hass.states.get(MIN_PV).state == "60"
 
 

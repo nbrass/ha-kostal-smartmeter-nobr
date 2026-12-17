@@ -177,7 +177,8 @@ class KsemMinChargingPowerSelect(KsemWallboxEntity, SelectEntity):
     @ksem_command
     async def async_select_option(self, option: str) -> None:
         value = REVERSE_MIN_CHARGING_POWER_MAP[option]
-        # Refused with ChargeModeUnknown while the charge mode is not known
+        # Refused with ChargeModeUnknown while the charge mode is not known,
+        # with SolarPlusNotActive in the other modes
         await self._client.set_charge_mode(mincharginpowerquota=value)
         self._value = value
         self.async_write_ha_state()

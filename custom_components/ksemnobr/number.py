@@ -96,7 +96,8 @@ class KsemQuotaNumber(KsemWallboxEntity, NumberEntity):
 
     @ksem_command
     async def async_set_native_value(self, value: float) -> None:
-        # Refused with ChargeModeUnknown while the charge mode is not known
+        # Refused with ChargeModeUnknown while the charge mode is not known,
+        # with SolarPlusNotActive in the other modes
         await self._client.set_charge_mode(**{self._key: int(value)})
         self._value = int(value)
         self.async_write_ha_state()
