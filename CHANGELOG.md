@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This file was started with the changes below; see the git history for earlier
 changes.
 
-## 0.7.1 - unreleased
+## 0.7.1 - 2026-12-17
 
-Adapted to KSEM firmware 2.8.1.
+Adapted to KSEM firmware 2.8.1. The battery usage switch and the Solar Plus
+values are tested on a KSEM G2 with an ENECTOR wallbox (pre-releases 0.7.1b1
+and 0.7.1b2). Entity IDs and unique IDs are unchanged.
 
 ### Fixed
 
