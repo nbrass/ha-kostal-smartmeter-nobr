@@ -241,6 +241,9 @@
 - Die Quoten gelten nur im Modus `hybrid`. Die KSEM-Oberfläche (2.8.1) schreibt bei `lock` und `grid`
   für beide Quoten 0, bei `pv` `mincharginpowerquota` 0 und `minpvpowerquota` 100. Die Werte für `hybrid`
   stehen dann in den `last…`-Feldern und werden beim Wechsel zurück auf `hybrid` von dort genommen.  
+- Die `last…`-Felder führt der KSEM selbst: Werte aus dem Aufruf ignoriert er (Programmcode 2.8.1; am
+  Gerät sprang ein im Lock Mode gesetzter Wert zurück, 17.12.2026). Quoten übernimmt er nur, wenn `hybrid`
+  schon aktiv ist **und** der Aufruf wieder `hybrid` enthält, nicht schon beim Wechsel dorthin.
 - **Response:**  
     HTTP 204 No Content  
 

@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
 )
 
-from .api import ChargeModeUnknown, InvalidAuth
+from .api import ChargeModeUnknown, InvalidAuth, SolarPlusNotActive
 from .const import DOMAIN
 from .coordinator import KsemWallboxCoordinator
 from .helper import first_evse_from_coordinator
@@ -61,6 +61,10 @@ def ksem_command[EntityT: KsemEntity[Any], **P, R](
         except ChargeModeUnknown as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="charge_mode_unknown"
+            ) from err
+        except SolarPlusNotActive as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="solar_plus_not_active"
             ) from err
         except InvalidAuth as err:
             self.coordinator.config_entry.async_start_reauth(self.hass)

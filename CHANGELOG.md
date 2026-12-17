@@ -8,8 +8,7 @@ changes.
 
 ## 0.7.1 - unreleased
 
-Adapted to KSEM firmware 2.8.1, based on its release notes and web interface.
-Not yet tested on a device.
+Adapted to KSEM firmware 2.8.1.
 
 ### Fixed
 
@@ -17,20 +16,19 @@ Not yet tested on a device.
   The KSEM still stores the old setting but no longer uses it. The switch now
   reads and writes the setting of the KSEM's own wallbox page. Firmware
   without it keeps using the old one.
-- **Solar Plus quotas got lost.** After Lock, Power or Solar Pure Mode had been
-  selected in the KSEM web interface, selecting Solar Plus in Home Assistant
-  started with that mode's fixed quotas (0 % after Lock or Power) instead of
-  the last Solar Plus values, and overwrote those. The integration now writes
-  the same values as the web interface.
+- *Min PV power* and *Min charging power* showed the fixed values of the active
+  mode outside Solar Plus Mode (0 % in Lock Mode). They show the Solar Plus
+  values in every charge mode now, and the integration sends the same values as
+  the KSEM web interface.
 - `EvChargingPower` is in mW: the disabled per-phase sensors *Charging power
   L1/L2/L3* and the `ChargingPower_*` attributes of *Available charging power*
   were too high by a factor of 1000 and are in W now.
 
 ### Changed
 
-- *Min PV power* and *Min charging power* show the Solar Plus values in every
-  charge mode, not the fixed ones of the active mode. Changed in another mode,
-  they apply the next time Solar Plus is selected.
+- *Min PV power* and *Min charging power* can only be changed while Solar Plus
+  Mode is active; otherwise the change gives an error. The KSEM drops values
+  sent in another mode, so they jumped back.
 - The battery usage switch is unavailable when the KSEM does not offer the
   setting or can't be read. While the battery comes before the wallbox in the
   priority list of the KSEM, switching it on gives an error: the KSEM locks the
