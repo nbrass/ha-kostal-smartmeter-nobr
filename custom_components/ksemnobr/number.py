@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import KsemClient
+from .api import KsemClient, solar_plus_quotas
 from .coordinator import KsemConfigEntry, KsemWallboxCoordinator
 from .entity import KsemWallboxEntity, ksem_command
 from .helper import first_evse_from_coordinator, setup_wallbox_entities
@@ -41,7 +41,7 @@ async def async_setup_entry(
             translation_key="min_pv_power",
             # 0-100 % in steps of 10 (Modbus register 41170)
             step=10,
-            initial=data.client.last_chargemode.get("minpvpowerquota"),
+            initial=solar_plus_quotas(data.client.last_chargemode)[1],
         )
         # select.py pushes WebSocket updates into it
         data.quota_entities["minpv"] = min_pv

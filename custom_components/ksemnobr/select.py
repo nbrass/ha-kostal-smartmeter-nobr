@@ -17,7 +17,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import KsemClient
+from .api import KsemClient, solar_plus_quotas
 from .const import DOMAIN
 from .coordinator import KsemConfigEntry, KsemData, KsemWallboxCoordinator
 from .entity import KsemWallboxEntity, ksem_command
@@ -39,9 +39,9 @@ WS_HEARTBEAT = 55
 WS_RECONNECT_DELAY = 30
 
 # Charge mode of the REST API -> option (state key of the translations).
-# Time Mode can't be selected: the value the KSEM sends for it is not
-# documented. While it is active the select shows "unknown"; the sensor
-# "Configured charge mode" (Modbus) shows it.
+# Time Mode is not a mode of its own: the KSEM sends the mode of the current
+# time slot with "controlledby": 1 (0 = set by hand, 2 = tariff). Selecting a
+# mode here sends 0 and thereby ends Time Mode, as in the KSEM web interface.
 MODE_MAP = {
     "lock": "lock",
     "grid": "power",
@@ -159,7 +159,7 @@ class KsemMinChargingPowerSelect(KsemWallboxEntity, SelectEntity):
         self._attr_options = list(MIN_CHARGING_POWER_MAP.values())
         self._client = data.client
         self._value: int | None = None
-        self.update_value(data.client.last_chargemode.get("mincharginpowerquota"))
+        self.update_value(solar_plus_quotas(data.client.last_chargemode)[0])
 
     @property
     def available(self) -> bool:
@@ -213,7 +213,7 @@ class KsemChargeModeSelect(KsemWallboxEntity, SelectEntity):
         self._client = data.client
         self._api_mode: str | None = None
         self._ws_task: asyncio.Task | None = None
-        # Unknown modes already logged (e.g. Time Mode): warn once each
+        # Unknown modes already logged: warn once each
         self._unknown_modes: set[str] = set()
 
     @property
@@ -261,18 +261,19 @@ class KsemChargeModeSelect(KsemWallboxEntity, SelectEntity):
                 self._unknown_modes.add(mode)
                 _LOGGER.warning(
                     "Charge mode %r from the KSEM is unknown and shows as "
-                    "unknown (Time Mode?); please report it with the active "
-                    "mode in the KSEM web interface",
+                    "unknown; please report it with the active mode in the "
+                    "KSEM web interface",
                     mode,
                 )
             self._api_mode = mode
             self.async_write_ha_state()
 
         quotas = self._data.quota_entities
-        if "minpv" in quotas and "minpvpowerquota" in msg_data:
-            quotas["minpv"].update_value(msg_data["minpvpowerquota"])
-        if "mincharge" in quotas and "mincharginpowerquota" in msg_data:
-            quotas["mincharge"].update_value(msg_data["mincharginpowerquota"])
+        min_charge, min_pv = solar_plus_quotas(msg_data)
+        if "minpv" in quotas and min_pv is not None:
+            quotas["minpv"].update_value(min_pv)
+        if "mincharge" in quotas and min_charge is not None:
+            quotas["mincharge"].update_value(min_charge)
 
     async def _listen_websocket(self) -> None:
         url = (

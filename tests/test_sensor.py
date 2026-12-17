@@ -142,7 +142,7 @@ async def test_charging_power_per_phase(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     assert hass.states.get("sensor.wallbox_charging_power_l2").state == "2300"
-    evse_state["EvChargingPower"] = {"l1": 10}
+    evse_state["EvChargingPower"] = {"l1": 9600}  # mW
     await _refresh(hass, freezer)
     assert hass.states.get("sensor.wallbox_charging_power_l1").state == "10"
     assert hass.states.get("sensor.wallbox_charging_power_l2").state == STATE_UNKNOWN

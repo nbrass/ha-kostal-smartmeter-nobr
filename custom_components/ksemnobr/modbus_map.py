@@ -896,8 +896,8 @@ SENSOR_DEFINITIONS = {
         "unit": None,
         "device": "smartmeter",
     },
-    # E-mobility block. Readable on port 502; writing needs Modbus TLS
-    # (port 802), the integration writes over the REST API instead.
+    # E-mobility block: needs Modbus TLS (port 802), also for reading. On port
+    # 502 a KSEM G2 refuses it (ILLEGAL_DATA_ADDRESS), so both stay unavailable.
     41168: {
         # The mode selected on the KSEM, including Time Mode
         "name": "Configured charge mode",
@@ -906,8 +906,7 @@ SENSOR_DEFINITIONS = {
         "device_class": "enum",
         "map": CHARGE_MODES,
         "device": "wallbox",
-        # Refused by a KSEM G2 (ILLEGAL_DATA_ADDRESS, Dec 2026); the charge mode
-        # select and 40994 cover it
+        # The charge mode select and 40994 cover it
         "enabled_default": False,
     },
     41169: {

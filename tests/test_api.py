@@ -190,6 +190,7 @@ async def test_login_payload(
         ("get_evse_details", (UUID,), f"/api/evse-kostal/evse/{UUID}/details"),
         ("get_evse_state", (), "/api/e-mobility/state"),
         ("get_phase_switching", (), "/api/e-mobility/config/phaseswitching"),
+        ("get_consumer_groups", (), "/api/flow-control/limit-receiver-groups"),
         ("get_energyflow_config", (), "/api/kostal-energyflow/configuration"),
     ],
 )
@@ -209,6 +210,7 @@ async def test_getters(
 async def test_setters(client: KsemClient, aioclient_mock: AiohttpClientMocker) -> None:
     _token(aioclient_mock)
     aioclient_mock.put(f"{BASE}/api/e-mobility/config/phaseswitching", text="")
+    aioclient_mock.put(f"{BASE}/api/flow-control/config/battery-usage", text="")
     aioclient_mock.put(
         f"{BASE}/api/kostal-energyflow/configuration/batteryusage", text=""
     )
@@ -216,11 +218,20 @@ async def test_setters(client: KsemClient, aioclient_mock: AiohttpClientMocker) 
 
     await client.set_phase_switching(2)
     assert aioclient_mock.mock_calls[-1][2] == {"phase_usage": 2}
-    await client.set_battery_usage(True)
+    for enabled in (True, False):
+        await client.set_battery_usage(enabled)
+        assert aioclient_mock.mock_calls[-1][1].path == (
+            "/api/flow-control/config/battery-usage"
+        )
+        assert aioclient_mock.mock_calls[-1][2] == {
+            "type": "DEVICE_TYPE_ELECTRIC_VEHICLE",
+            "use_battery": enabled,
+        }
+    await client.set_battery_usage_legacy(True)
     assert aioclient_mock.mock_calls[-1][2] == "true"
     assert aioclient_mock.mock_calls[-1][3]["Content-Type"] == "text/plain"
     assert aioclient_mock.mock_calls[-1][3]["Authorization"] == "Bearer tok"
-    await client.set_battery_usage(False)
+    await client.set_battery_usage_legacy(False)
     assert aioclient_mock.mock_calls[-1][2] == "false"
     await client.set_pause_charging(UUID, False)
     assert aioclient_mock.mock_calls[-1][2] == {"pause": False}
@@ -252,8 +263,8 @@ class TestSetChargeMode:
         await client.set_charge_mode(mode="grid")
         assert self._payload(aioclient_mock) == {
             "mode": "grid",
-            "mincharginpowerquota": 100,
-            "minpvpowerquota": 30,
+            "mincharginpowerquota": 0,
+            "minpvpowerquota": 0,
             "lastminchargingpowerquota": 100,
             "lastminpvpowerquota": 30,
             "controlledby": 0,
@@ -282,6 +293,83 @@ class TestSetChargeMode:
         payload = self._payload(aioclient_mock)
         assert payload["mincharginpowerquota"] == 0
         assert payload["minpvpowerquota"] == 0
+
+    @pytest.mark.parametrize(
+        ("mode", "charge", "pv"),
+        [("lock", 0, 0), ("grid", 0, 0), ("pv", 0, 100)],
+    )
+    async def test_solar_plus_quotas_survive_other_modes(
+        self,
+        client: KsemClient,
+        aioclient_mock: AiohttpClientMocker,
+        mode: str,
+        charge: int,
+        pv: int,
+    ) -> None:
+        """Other modes send fixed quotas and keep those of Solar Plus."""
+        client.last_chargemode = {
+            "mode": "hybrid",
+            "mincharginpowerquota": 50,
+            "minpvpowerquota": 40,
+            # older than the current ones: must not win
+            "lastminchargingpowerquota": 100,
+            "lastminpvpowerquota": 30,
+        }
+        last = {"lastminchargingpowerquota": 50, "lastminpvpowerquota": 40}
+        await client.set_charge_mode(mode=mode)
+        assert self._payload(aioclient_mock) == {
+            "mode": mode,
+            "mincharginpowerquota": charge,
+            "minpvpowerquota": pv,
+            **last,
+            "controlledby": 0,
+        }
+        await client.set_charge_mode(mode="hybrid")
+        assert self._payload(aioclient_mock) == {
+            "mode": "hybrid",
+            "mincharginpowerquota": 50,
+            "minpvpowerquota": 40,
+            **last,
+            "controlledby": 0,
+        }
+
+    async def test_solar_plus_after_lock_in_the_web_interface(
+        self, client: KsemClient, aioclient_mock: AiohttpClientMocker
+    ) -> None:
+        """Before 0.7.1 this sent 0 % for both and lost the real values."""
+        client.last_chargemode = {
+            "mode": "lock",
+            "mincharginpowerquota": 0,
+            "minpvpowerquota": 0,
+            "lastminchargingpowerquota": 75,
+            "lastminpvpowerquota": 60,
+            "controlledby": 0,
+        }
+        await client.set_charge_mode(mode="hybrid")
+        payload = self._payload(aioclient_mock)
+        assert payload["mincharginpowerquota"] == 75
+        assert payload["minpvpowerquota"] == 60
+
+    async def test_quota_changed_in_another_mode(
+        self, client: KsemClient, aioclient_mock: AiohttpClientMocker
+    ) -> None:
+        """It is kept for Solar Plus; the active mode stays as it is."""
+        client.last_chargemode = {
+            "mode": "pv",
+            "mincharginpowerquota": 0,
+            "minpvpowerquota": 100,
+            "lastminchargingpowerquota": 75,
+            "lastminpvpowerquota": 60,
+        }
+        await client.set_charge_mode(minpvpowerquota=20)
+        assert self._payload(aioclient_mock) == {
+            "mode": "pv",
+            "mincharginpowerquota": 0,
+            "minpvpowerquota": 100,
+            "lastminchargingpowerquota": 75,
+            "lastminpvpowerquota": 20,
+            "controlledby": 0,
+        }
 
     async def test_cache_untouched_when_refused(
         self, client: KsemClient, aioclient_mock: AiohttpClientMocker

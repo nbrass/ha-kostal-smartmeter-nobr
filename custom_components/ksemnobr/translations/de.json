@@ -368,6 +368,9 @@
     }
   },
   "exceptions": {
+    "battery_has_priority": {
+      "message": "Die Hausbatterie steht in der Prioritätenliste des KSEM vor der Wallbox. Die Wallbox darf die Batterie nur nutzen, wenn sie davor steht. Die Reihenfolge lässt sich auf der Wallbox-Seite des KSEM ändern."
+    },
     "cannot_connect": {
       "message": "Keine Verbindung zum KSEM unter {host}"
     },

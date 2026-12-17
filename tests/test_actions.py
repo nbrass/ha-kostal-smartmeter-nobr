@@ -27,7 +27,7 @@ ACTIONS = [
         "switch",
         "turn_off",
         {ATTR_ENTITY_ID: "switch.wallbox_battery_usage_during_pv"},
-        "/api/kostal-energyflow/configuration/batteryusage",
+        "/api/flow-control/config/battery-usage",
         id="battery-usage",
     ),
     pytest.param(

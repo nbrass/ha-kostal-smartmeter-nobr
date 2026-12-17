@@ -122,6 +122,11 @@ def evse_state() -> dict[str, Any]:
     return load_json_object_fixture("emobility_state.json")
 
 
+@pytest.fixture
+def consumer_groups() -> dict[str, Any]:
+    return load_json_object_fixture("consumer_groups.json")
+
+
 def _live(payload: Any):
     async def _respond(method, url, data):
         return AiohttpClientMockResponse(method, url, json=payload)
@@ -135,6 +140,7 @@ def register_ksem(
     evse_list: list[dict[str, Any]] | None = None,
     evse_state: dict[str, Any] | None = None,
     phase_switching: dict[str, Any] | None = None,
+    consumer_groups: dict[str, Any] | None = None,
 ) -> AiohttpClientMocker:
     """Register every REST endpoint the integration uses.
 
@@ -149,6 +155,8 @@ def register_ksem(
         evse_state = load_json_object_fixture("emobility_state.json")
     if phase_switching is None:
         phase_switching = load_json_object_fixture("phaseswitching.json")
+    if consumer_groups is None:
+        consumer_groups = load_json_object_fixture("consumer_groups.json")
     aioclient_mock.post(
         f"{BASE}/api/web-login/token",
         json={"access_token": "tok", "token_type": "bearer", "expires_in": 3600},
@@ -169,12 +177,17 @@ def register_ksem(
         side_effect=_live(phase_switching),
     )
     aioclient_mock.get(
+        f"{BASE}/api/flow-control/limit-receiver-groups",
+        side_effect=_live(consumer_groups),
+    )
+    aioclient_mock.get(
         f"{BASE}/api/kostal-energyflow/configuration",
         json=load_json_object_fixture("energyflow.json"),
     )
     aioclient_mock.get(f"{BASE}/api/e-mobility/state", side_effect=_live(evse_state))
     aioclient_mock.put(f"{BASE}/api/e-mobility/config/chargemode", status=204)
     aioclient_mock.put(f"{BASE}/api/e-mobility/config/phaseswitching", text="")
+    aioclient_mock.put(f"{BASE}/api/flow-control/config/battery-usage", text="")
     aioclient_mock.put(
         f"{BASE}/api/kostal-energyflow/configuration/batteryusage", text=""
     )
@@ -203,10 +216,16 @@ def mock_ksem(
     evse_list: list[dict[str, Any]],
     evse_state: dict[str, Any],
     phase_switching: dict[str, Any],
+    consumer_groups: dict[str, Any],
 ) -> AiohttpClientMocker:
     """The mocked KSEM; parametrize the data fixtures to change its answers."""
     return register_ksem(
-        aioclient_mock, device_settings, evse_list, evse_state, phase_switching
+        aioclient_mock,
+        device_settings,
+        evse_list,
+        evse_state,
+        phase_switching,
+        consumer_groups,
     )
 
 

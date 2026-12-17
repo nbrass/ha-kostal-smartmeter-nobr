@@ -301,6 +301,7 @@ async def test_optional_data_unknown_not_guessed(
     """Failing optional calls give unknown/unavailable, never a default."""
     for path in (
         "/api/e-mobility/config/phaseswitching",
+        "/api/flow-control/limit-receiver-groups",
         "/api/kostal-energyflow/configuration",
         "/api/e-mobility/state",
     ):
