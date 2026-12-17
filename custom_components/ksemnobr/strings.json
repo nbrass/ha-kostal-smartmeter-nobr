@@ -368,6 +368,9 @@
     }
   },
   "exceptions": {
+    "battery_has_priority": {
+      "message": "The home battery comes before the wallbox in the priority list of the KSEM. The wallbox can only use the battery if it comes first. Change the order on the wallbox page of the KSEM."
+    },
     "cannot_connect": {
       "message": "Can't connect to the KSEM at {host}"
     },

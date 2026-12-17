@@ -8,10 +8,12 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import KsemClient
+from .api import DEVICE_TYPE_BATTERY, DEVICE_TYPE_EV, KsemClient
+from .const import DOMAIN
 from .coordinator import (
     KsemConfigEntry,
     KsemModbusCoordinator,
@@ -62,7 +64,12 @@ async def async_setup_entry(
 
 
 class BatteryUsageSwitch(KsemWallboxEntity, SwitchEntity):
-    """Whether the home battery may charge the car in the PV modes."""
+    """Whether the wallbox may use the home battery.
+
+    In Solar Pure Mode only, or in every mode if the KSEM controls the battery
+    (PLENTICORE G3, see README). Unavailable while the KSEM reports no such
+    setting.
+    """
 
     _attr_translation_key = "battery_usage_during_pv"
     _attr_entity_category = EntityCategory.CONFIG
@@ -80,26 +87,56 @@ class BatteryUsageSwitch(KsemWallboxEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        # None = energy flow config could not be read in the last update
-        return (
-            super().available
-            and (self.coordinator.data or {}).get("energyflow_config") is not None
-        )
+        return super().available and self.is_on is not None
 
     @property
-    def is_on(self) -> bool:
-        cfg = (self.coordinator.data or {}).get("energyflow_config") or {}
-        return bool(cfg.get("batteryusage", False))
+    def is_on(self) -> bool | None:
+        data = self.coordinator.data or {}
+        if data.get("consumer_groups") is not None:
+            wallbox = self._group(DEVICE_TYPE_EV)
+            if not wallbox.get("can_use_battery"):
+                return None
+            return bool(wallbox.get("use_battery"))
+        if (config := data.get("energyflow_config")) is not None:
+            return bool(config.get("batteryusage", False))
+        return None
+
+    def _group(self, device_type: str) -> dict[str, Any]:
+        groups = (self.coordinator.data or {}).get("consumer_groups") or {}
+        for group in groups.get("consumerGroups") or []:
+            if group.get("type") == device_type:
+                return group
+        return {}
+
+    def _battery_has_priority(self) -> bool:
+        """The battery is served first: the KSEM locks the setting to off."""
+        groups = (self.coordinator.data or {}).get("consumer_groups") or {}
+        if not groups.get("allowsUserPrioritization"):
+            return False
+        wallbox = self._group(DEVICE_TYPE_EV).get("priority")
+        battery = self._group(DEVICE_TYPE_BATTERY).get("priority")
+        # The lower number comes first
+        return wallbox is not None and battery is not None and battery < wallbox
+
+    async def _set_battery_usage(self, enabled: bool) -> None:
+        if enabled and self._battery_has_priority():
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="battery_has_priority"
+            )
+        # Write where the shown state comes from
+        if (self.coordinator.data or {}).get("consumer_groups") is not None:
+            await self._client.set_battery_usage(enabled)
+        else:
+            await self._client.set_battery_usage_legacy(enabled)
+        await self.coordinator.async_request_refresh()
 
     @ksem_command
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._client.set_battery_usage(True)
-        await self.coordinator.async_request_refresh()
+        await self._set_battery_usage(True)
 
     @ksem_command
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._client.set_battery_usage(False)
-        await self.coordinator.async_request_refresh()
+        await self._set_battery_usage(False)
 
 
 class KsemChargePauseSwitch(KsemEntity[KsemWallboxCoordinator], SwitchEntity):

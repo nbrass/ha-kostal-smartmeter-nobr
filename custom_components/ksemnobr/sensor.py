@@ -158,6 +158,10 @@ def _evse_state(coordinator: KsemWallboxCoordinator) -> dict[str, Any]:
     return (coordinator.data or {}).get("evse_state") or {}
 
 
+def _mw_to_w(value: float | None) -> int | None:
+    return None if value is None else round(value / 1000)
+
+
 class KsemSmartmeterSensor(KsemEntity[KsemSmartmeterCoordinator], SensorEntity):
     """CPU and memory of the meter."""
 
@@ -217,10 +221,10 @@ class KsemEvseAvailablePowerSensor(KsemEntity[KsemWallboxCoordinator], SensorEnt
             "Curtailment_L2": curtail.get("l2", 0),
             "Curtailment_L3": curtail.get("l3", 0),
             "Curtailment_total": curtail.get("total", 0),
-            "ChargingPower_L1": power.get("l1", 0),
-            "ChargingPower_L2": power.get("l2", 0),
-            "ChargingPower_L3": power.get("l3", 0),
-            "ChargingPower_total": power.get("total", 0),
+            "ChargingPower_L1": _mw_to_w(power.get("l1", 0)),
+            "ChargingPower_L2": _mw_to_w(power.get("l2", 0)),
+            "ChargingPower_L3": _mw_to_w(power.get("l3", 0)),
+            "ChargingPower_total": _mw_to_w(power.get("total", 0)),
             "OverloadProtectionActive": state.get("OverloadProtectionActive"),
             "GridPowerLimit": grid.get("Power"),
             "GridLimitActive": grid.get("Active"),
@@ -232,10 +236,9 @@ class KsemEvseAvailablePowerSensor(KsemEntity[KsemWallboxCoordinator], SensorEnt
 class KsemEvseChargingPowerSensor(KsemEntity[KsemWallboxCoordinator], SensorEntity):
     """Charging power of one phase from the e-mobility state.
 
-    TODO: api.md documents EvChargingPower in mW, this sensor reports the raw
-    value as W. On a KSEM G2 it stayed 0 while charging in Power Mode (Dec
-    2026), so the unit is still unchecked; the Modbus "Charging power" and
-    currents are correct.
+    The KSEM sends mW (api.md and its web interface). On a KSEM G2 the value
+    stayed 0 while charging in Power Mode (Dec 2026); the Modbus "Charging
+    power" and currents are correct.
     """
 
     _attr_translation_key = "charging_power_phase"
@@ -259,7 +262,7 @@ class KsemEvseChargingPowerSensor(KsemEntity[KsemWallboxCoordinator], SensorEnti
     @property
     def native_value(self) -> Any:
         power = _evse_state(self.coordinator).get("EvChargingPower") or {}
-        return power.get(self._phase)
+        return _mw_to_w(power.get(self._phase))
 
 
 class KsemWallboxSensor(KsemWallboxEntity, SensorEntity):

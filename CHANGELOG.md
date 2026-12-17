@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This file was started with the changes below; see the git history for earlier
 changes.
 
+## 0.7.1 - unreleased
+
+Adapted to KSEM firmware 2.8.1, based on its release notes and web interface.
+Not yet tested on a device.
+
+### Fixed
+
+- **Battery usage had no effect on firmware 2.8.1** (confirmed on a KSEM G2).
+  The KSEM still stores the old setting but no longer uses it. The switch now
+  reads and writes the setting of the KSEM's own wallbox page. Firmware
+  without it keeps using the old one.
+- **Solar Plus quotas got lost.** After Lock, Power or Solar Pure Mode had been
+  selected in the KSEM web interface, selecting Solar Plus in Home Assistant
+  started with that mode's fixed quotas (0 % after Lock or Power) instead of
+  the last Solar Plus values, and overwrote those. The integration now writes
+  the same values as the web interface.
+- `EvChargingPower` is in mW: the disabled per-phase sensors *Charging power
+  L1/L2/L3* and the `ChargingPower_*` attributes of *Available charging power*
+  were too high by a factor of 1000 and are in W now.
+
+### Changed
+
+- *Min PV power* and *Min charging power* show the Solar Plus values in every
+  charge mode, not the fixed ones of the active mode. Changed in another mode,
+  they apply the next time Solar Plus is selected.
+- The battery usage switch is unavailable when the KSEM does not offer the
+  setting or can't be read. While the battery comes before the wallbox in the
+  priority list of the KSEM, switching it on gives an error: the KSEM locks the
+  setting then.
+
+### Documentation
+
+- Registers 41168/41169 need Modbus TLS (port 802), also for reading. That is
+  why the KSEM refuses them on port 502.
+- Time Mode is not a mode of its own (`controlledby: 1`): the charge mode select
+  shows the mode of the current time slot, not "unknown".
+- When the battery usage setting applies, see the README.
+
 ## 0.7.0 - 2026-12-05
 
 A full review of the integration, checked against KOSTAL's documentation
@@ -40,8 +78,9 @@ are kept.
   shown together with the device name, e.g. "Smartmeter Active power import"
   or "Wallbox Charging power". The OBIS "+/-" suffixes are spelled out as
   "import/export". **Existing installations keep their entity IDs**; new
-  installations get IDs like `sensor.smartmeter_active_power_import`,
-  `sensor.wallbox_charging_power` and `select.wallbox_charge_mode`.
+  installations get IDs built from the device and entity names (see below),
+  e.g. `sensor.smartmeter_active_power_import` or, for a wallbox device named
+  "Wallbox", `select.wallbox_charge_mode`.
 - The wallbox device is named after its label in the KSEM (fallback
   "Wallbox") and is linked to the Smartmeter device (by device ID; the
   identifier form `via_device` stops working in Home Assistant 2027.8 and is
@@ -58,9 +97,12 @@ are kept.
 - Routine log messages moved from info/warning to debug. A dropped charge mode
   WebSocket is reported once per outage instead of every 30 seconds.
 - Entity names are translated (English, German) via translation keys; icons
-  come from `icons.json`. Home Assistant derives the entity ID of a new entity
-  from its name in the system language (e.g. `…_fahrzeug_verbunden` on a
-  German system); existing entities keep their IDs.
+  come from `icons.json`. Home Assistant builds the entity ID of a new entity
+  from the device name and the entity name in the system language, with the
+  area in front if one is chosen in the setup dialog (e.g.
+  `binary_sensor.stromverteilung_enector_fahrzeug_verbunden` for a wallbox
+  device *Enector* in the area *Stromverteilung* on a German system);
+  existing entities keep their IDs.
 - *Pause charging* shows a pause by the user only (EVSE status "paused
   manually", Modbus, every 10 s). Before, it showed any pause from the REST
   wallbox list, read every 30 s: it was on in Lock Mode, and after switching

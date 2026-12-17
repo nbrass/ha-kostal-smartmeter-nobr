@@ -122,13 +122,13 @@ current limits of the wallbox.
 | `sensor.wallbox_raw_state` | REST | disabled, diagnostic; untranslated KSEM text, e.g. `Connected`, `Charging`; sub-state as attribute |
 | `sensor.wallbox_charging_power`, `_charged_energy`, `_session_duration` (shown in minutes on new installations), charging current per phase | Modbus | |
 | `sensor.wallbox_available_charging_power` | REST | curtailment details as attributes |
-| `sensor.wallbox_charging_power_l1/l2/l3` | REST | disabled; showed 0 W while charging in Power Mode, use the Modbus charging power and currents instead |
+| `sensor.wallbox_charging_power_l1/l2/l3` | REST | disabled; showed 0 W while charging in Power Mode on a KSEM G2, use the Modbus charging power and currents instead |
 | `select.wallbox_charge_mode` | WebSocket / REST | `lock`, `power`, `solar_pure`, `solar_plus` (shown as Lock/Power/Solar Pure/Solar Plus Mode) |
 | `select.wallbox_min_charging_power` | WebSocket / REST | configuration; Solar Plus mode: `minimum`, `percent_50`, `percent_75`, `maximum` of the vehicle's charging power (the only steps the KSEM offers) |
-| `number.wallbox_min_pv_power` | WebSocket / REST | configuration; Solar Plus mode: share of PV power before charging starts, 0–100 % in steps of 10 |
+| `number.wallbox_min_pv_power` | WebSocket / REST | configuration; Solar Plus mode: share of PV power before charging starts, 0–100 % in steps of 10. Like the minimum charging power it shows the Solar Plus value in every mode |
 | `select.wallbox_phase_switching` | REST | configuration; `three_phases`, `one_phase`, `automatic` |
 | `switch.wallbox_pause_charging` | REST / Modbus | on while charging is paused by the user (EVSE status `paused_manual`); after a command it shows the requested state until the KSEM confirms it (at most 60 s) |
-| `switch.wallbox_battery_usage_during_pv` | REST | configuration |
+| `switch.wallbox_battery_usage_during_pv` | REST | configuration; whether the wallbox may use the home battery (see [below](#battery-usage)). Unavailable if the KSEM does not offer the setting |
 
 Enum states and select options are keys (as above) that automations use;
 the UI shows them translated.
@@ -143,12 +143,32 @@ the new value meanwhile. KOSTAL warns that some vehicles do not support a
 phase switch while charging (risk of damage): ask the vehicle maker before
 using `automatic`.
 
+Selecting a charge mode or changing a quota ends Time Mode and the tariff
+control of the KSEM, as it does in the KSEM web interface. While one of them is
+active, the select shows the charge mode it currently uses.
+
+#### Battery usage
+
+By default the setting only applies in Solar Pure Mode. According to KOSTAL it
+applies in every charge mode with a PLENTICORE G3 from firmware 03.06. In the
+KSEM firmware 2.8.1 that depends on two settings in the KSEM *Device manager*:
+the inverter is added as a PLENTICORE G3 (not as another series) and *Limit
+inverter* is on. Otherwise the wallbox page of the KSEM says that the power of
+the battery can't be controlled directly, and the wallbox uses the battery in
+all modes but Solar Pure. (Seen on a KSEM G2 with a PLENTICORE M G3 that was
+added as "PLENTICORE plus G1/G2": after deleting it and adding it as a G3 the
+priority list could be changed.)
+
+If the battery comes before the wallbox in the priority list of the KSEM, the
+setting is locked to off; switching it on in Home Assistant gives an error.
+
 ### Not verified on a device
 
-- The REST value `EvChargingPower` (per-phase charging power sensors) is
-  documented in mW (see [api.md](api.md)) and reported as W. On a KSEM G2 it
-  stayed 0 while charging in Power Mode, so the unit could not be checked;
-  whether it is filled in the solar modes is open.
+- Battery usage and the Solar Plus quotas as written since 0.7.1.
+- The REST value `EvChargingPower` (per-phase charging power sensors) is in mW
+  according to the KSEM web interface and converted to W. On a KSEM G2 it stayed
+  0 while charging in Power Mode; whether it is filled in the solar modes is
+  open.
 - That the error code register (49202) carries the event IDs of the ENECTOR
   manual (only `0` seen so far).
 - *Pause charging* with several wallboxes: the Modbus block belongs to one of
@@ -165,8 +185,7 @@ Seen on a KSEM G2 with an ENECTOR AC 3.7/11 (Dec 2026):
   plausible against the meter. The Modbus charging power register (49246)
   is in mW as documented.
 - The KSEM refuses 41168/41169 (configured charge mode, Time Mode charge
-  mode) with
-  ILLEGAL_DATA_ADDRESS; the integration then asks only once an hour and shows
+  mode) with ILLEGAL_DATA_ADDRESS, because they need Modbus TLS; the integration then asks only once an hour and shows
   the sensors as unavailable.
 
 Reports with real values are welcome.
@@ -184,10 +203,8 @@ wallbox UUIDs are removed.
   block at the lowest free address and keeps blocks of offline devices, so
   with a second or replaced wallbox (or after *Defragment* in the Modbus
   mapping) the block may belong to another wallbox.
-- *Time Mode* can't be selected: the value the KSEM sends for it is not
-  documented. While it is active the charge mode select is unknown (with a
-  warning in the log); the disabled `sensor.smartmeter_active_charge_mode`
-  (40994) shows `time`.
+- *Time Mode* can't be selected. While it is active the charge mode select
+  shows the mode of the current time slot.
 - Modbus with TLS (port 802) is not supported.
 - Discovery uses the KSEM's SHIP announcement (`_ship._tcp`, model
   `KSEM*`); the number in it is taken as the serial. Seen on a KSEM G2.

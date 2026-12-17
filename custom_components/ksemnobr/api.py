@@ -16,6 +16,29 @@ REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
 # Renew the token a little before the KSEM considers it expired.
 TOKEN_MARGIN = datetime.timedelta(seconds=30)
 
+# Consumer groups of the KSEM: wallboxes, home battery
+DEVICE_TYPE_EV = "DEVICE_TYPE_ELECTRIC_VEHICLE"
+DEVICE_TYPE_BATTERY = "DEVICE_TYPE_BATTERY"
+
+# (mincharginpowerquota, minpvpowerquota) the KSEM web interface sends with
+# the modes that have no adjustable quotas
+FIXED_QUOTAS = {"lock": (0, 0), "grid": (0, 0), "pv": (0, 100)}
+
+
+def solar_plus_quotas(chargemode: dict[str, Any]) -> tuple[Any, Any]:
+    """Quotas of the Solar Plus mode: (min charging power, min PV power).
+
+    ``chargemode`` is a charge mode message of the KSEM. In the other modes
+    its current quotas are fixed ones, the "last..." fields hold those of
+    Solar Plus. None = not in the message.
+    """
+    charge = chargemode.get("mincharginpowerquota")
+    pv = chargemode.get("minpvpowerquota")
+    if chargemode.get("mode") != "hybrid":
+        charge = chargemode.get("lastminchargingpowerquota", charge)
+        pv = chargemode.get("lastminpvpowerquota", pv)
+    return charge, pv
+
 
 class Tokens:
     """Hält Access-Token und Ablaufdatum"""
@@ -162,6 +185,11 @@ class KsemClient:
         KSEM only accepts the complete payload, so a missing mode must not be
         replaced by a default: the old default "lock" stopped charging when
         only a quota was changed.
+
+        The quotas belong to the Solar Plus mode ("hybrid"). As in the KSEM
+        web interface the other modes have fixed ones (FIXED_QUOTAS), and the
+        Solar Plus quotas wait in the "last..." fields until that mode is
+        selected again.
         """
         cache = self.last_chargemode
 
@@ -171,18 +199,24 @@ class KsemClient:
                 "Current charge mode not received from the KSEM yet"
             )
 
+        min_charge, min_pv = solar_plus_quotas(cache)
+        if mincharginpowerquota is not None:
+            min_charge = mincharginpowerquota
+        if minpvpowerquota is not None:
+            min_pv = minpvpowerquota
+        # KSEM defaults, only while nothing was received yet
+        min_charge = 100 if min_charge is None else min_charge
+        min_pv = 30 if min_pv is None else min_pv
+
+        active_charge, active_pv = FIXED_QUOTAS.get(mode, (min_charge, min_pv))
         payload = {
             "mode": mode,
-            "mincharginpowerquota": mincharginpowerquota
-            if mincharginpowerquota is not None
-            else cache.get("mincharginpowerquota", 100),
-            "minpvpowerquota": minpvpowerquota
-            if minpvpowerquota is not None
-            else cache.get("minpvpowerquota", 30),
+            "mincharginpowerquota": active_charge,
+            "minpvpowerquota": active_pv,
+            "lastminchargingpowerquota": min_charge,
+            "lastminpvpowerquota": min_pv,
+            "controlledby": 0,
         }
-        payload["lastminchargingpowerquota"] = payload["mincharginpowerquota"]
-        payload["lastminpvpowerquota"] = payload["minpvpowerquota"]
-        payload["controlledby"] = 0
 
         await self._put("/api/e-mobility/config/chargemode", json=payload)
 
@@ -200,14 +234,30 @@ class KsemClient:
             text_mode=True,
         )
 
-    async def get_energyflow_config(self):
+    async def get_consumer_groups(self) -> Any:
+        """Priority and battery usage of the wallbox and the home battery."""
+        return await self._get("/api/flow-control/limit-receiver-groups")
+
+    async def set_battery_usage(self, enabled: bool) -> None:
+        """Allow or forbid the wallbox to use the home battery."""
+        await self._put(
+            "/api/flow-control/config/battery-usage",
+            json={"type": DEVICE_TYPE_EV, "use_battery": enabled},
+            text_mode=True,
+        )
+
+    async def get_energyflow_config(self) -> Any:
+        """Battery usage on firmware without get_consumer_groups()."""
         return await self._get("/api/kostal-energyflow/configuration")
 
-    async def set_battery_usage(self, enabled: bool):
-        value = "true" if enabled else "false"
+    async def set_battery_usage_legacy(self, enabled: bool) -> None:
+        """As set_battery_usage(), for firmware without it.
+
+        Firmware 2.8.1 still accepts and stores this value, but ignores it.
+        """
         await self._put(
             "/api/kostal-energyflow/configuration/batteryusage",
-            data=value,
+            data="true" if enabled else "false",
             headers={"Content-Type": "text/plain"},
             text_mode=True,
         )

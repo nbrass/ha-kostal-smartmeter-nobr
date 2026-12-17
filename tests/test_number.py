@@ -138,6 +138,29 @@ async def test_quota_keeps_mode(
     assert cache["mode"] == "hybrid"
 
 
+async def test_quota_shows_solar_plus_value_in_other_modes(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_websocket: FakeSession,
+) -> None:
+    """Lock Mode has 0 %, the Solar Plus value is in "last..."."""
+    await ws_settle(hass)
+    mock_websocket.ws.push_json(
+        {
+            "topic": TOPIC,
+            "msg": {
+                "mode": "lock",
+                "mincharginpowerquota": 0,
+                "minpvpowerquota": 0,
+                "lastminchargingpowerquota": 75,
+                "lastminpvpowerquota": 60,
+            },
+        }
+    )
+    await ws_settle(hass)
+    assert hass.states.get(MIN_PV).state == "60"
+
+
 async def test_quota_initial_from_cache(
     hass: HomeAssistant,
     mock_ksem: AiohttpClientMocker,

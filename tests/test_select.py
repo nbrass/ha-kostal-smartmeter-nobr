@@ -215,8 +215,8 @@ async def test_select_charge_mode(
     put = _puts(mock_ksem, "/api/e-mobility/config/chargemode")[-1]
     assert put[2] == {
         "mode": "pv",
-        "mincharginpowerquota": 25,
-        "minpvpowerquota": 40,
+        "mincharginpowerquota": 0,
+        "minpvpowerquota": 100,
         "lastminchargingpowerquota": 25,
         "lastminpvpowerquota": 40,
         "controlledby": 0,
@@ -232,8 +232,8 @@ async def test_select_charge_mode_without_websocket(
     await _select(hass, CHARGE_MODE, "lock")
     put = _puts(mock_ksem, "/api/e-mobility/config/chargemode")[-1]
     assert put[2]["mode"] == "lock"
-    assert put[2]["mincharginpowerquota"] == 100
-    assert put[2]["minpvpowerquota"] == 30
+    assert put[2]["lastminchargingpowerquota"] == 100
+    assert put[2]["lastminpvpowerquota"] == 30
 
 
 async def test_phase_switching(

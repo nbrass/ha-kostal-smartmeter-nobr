@@ -16,6 +16,7 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -207,34 +208,157 @@ async def test_pause_unavailable_when_wallbox_gone(
     assert hass.states.get(PAUSE).state == STATE_UNAVAILABLE
 
 
+GROUPS = "/api/flow-control/limit-receiver-groups"
+LEGACY = "/api/kostal-energyflow/configuration"
+
+
+def _gets(aioclient_mock: AiohttpClientMocker, path: str) -> int:
+    return sum(c[0] == "GET" and c[1].path == path for c in aioclient_mock.mock_calls)
+
+
 @pytest.mark.parametrize(
-    ("service", "body"), [(SERVICE_TURN_ON, "true"), (SERVICE_TURN_OFF, "false")]
+    ("service", "enabled"), [(SERVICE_TURN_ON, True), (SERVICE_TURN_OFF, False)]
 )
 async def test_battery_usage(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     mock_ksem: AiohttpClientMocker,
+    consumer_groups: dict,
+    freezer: FrozenDateTimeFactory,
     service: str,
-    body: str,
+    enabled: bool,
 ) -> None:
     assert hass.states.get(BATTERY).state == STATE_ON
     await _call(hass, service, BATTERY)
-    put = _last_put(mock_ksem, "/api/kostal-energyflow/configuration/batteryusage")
-    assert put[2] == body
-    assert put[3]["Content-Type"] == "text/plain"
+    put = _last_put(mock_ksem, "/api/flow-control/config/battery-usage")
+    assert put[2] == {"type": "DEVICE_TYPE_ELECTRIC_VEHICLE", "use_battery": enabled}
+    # The setting firmware 2.8.1 ignores is neither written nor read
+    assert not [c for c in mock_ksem.mock_calls if c[1].path.startswith(LEGACY)]
+
+    consumer_groups["consumerGroups"][0]["use_battery"] = False
+    await _refresh(hass, freezer)
+    assert hass.states.get(BATTERY).state == STATE_OFF
 
 
-async def test_battery_usage_off_and_missing_key(
+async def test_battery_usage_not_offered(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    consumer_groups: dict,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Unavailable where the KSEM web interface hides the setting, too."""
+    consumer_groups["consumerGroups"][0]["can_use_battery"] = False
+    await _refresh(hass, freezer)
+    assert hass.states.get(BATTERY).state == STATE_UNAVAILABLE
+
+    del consumer_groups["consumerGroups"][0]
+    await _refresh(hass, freezer)
+    assert hass.states.get(BATTERY).state == STATE_UNAVAILABLE
+
+    consumer_groups["consumerGroups"] = None
+    await _refresh(hass, freezer)
+    assert hass.states.get(BATTERY).state == STATE_UNAVAILABLE
+
+
+async def test_battery_usage_refused_while_battery_has_priority(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_ksem: AiohttpClientMocker,
+    consumer_groups: dict,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The KSEM web interface locks the setting then (seen on 2.8.1)."""
+    wallbox, battery = consumer_groups["consumerGroups"]
+    consumer_groups["allowsUserPrioritization"] = True
+    wallbox.update(priority=1, use_battery=False)
+    battery["priority"] = 0
+    await _refresh(hass, freezer)
+    assert hass.states.get(BATTERY).state == STATE_OFF
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, SERVICE_TURN_ON, BATTERY)
+    assert err.value.translation_key == "battery_has_priority"
+    assert not [c for c in mock_ksem.mock_calls if c[0] == "PUT"]
+
+    # Wallbox first: allowed again
+    wallbox["priority"], battery["priority"] = 0, 1
+    await _refresh(hass, freezer)
+    await _call(hass, SERVICE_TURN_ON, BATTERY)
+    put = _last_put(mock_ksem, "/api/flow-control/config/battery-usage")
+    assert put[2]["use_battery"] is True
+
+
+async def _setup_switch(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    entry.add_to_hass(hass)
+    with patch("custom_components.ksemnobr.PLATFORMS", [Platform.SWITCH]):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [{"status": 404}, {"text": "<!DOCTYPE html>"}],
+    ids=["not-found", "web-page"],
+)
+@pytest.mark.parametrize(
+    ("config", "state"),
+    [({"batteryusage": True}, STATE_ON), ({}, STATE_OFF)],
+)
+async def test_battery_usage_old_firmware(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
     mock_config_entry: MockConfigEntry,
     mock_modbus,
     mock_websocket,
+    answer: dict,
+    config: dict,
+    state: str,
 ) -> None:
-    aioclient_mock.get(f"{BASE}/api/kostal-energyflow/configuration", json={})
+    """Firmware without consumer groups: the old setting is used."""
+    aioclient_mock.get(f"{BASE}{GROUPS}", **answer)
+    aioclient_mock.get(f"{BASE}{LEGACY}", json=config)
     register_ksem(aioclient_mock)
-    mock_config_entry.add_to_hass(hass)
-    with patch("custom_components.ksemnobr.PLATFORMS", [Platform.SWITCH]):
-        await hass.config_entries.async_setup(mock_config_entry.entry_id)
-        await hass.async_block_till_done()
-    assert hass.states.get(BATTERY).state == STATE_OFF
+    await _setup_switch(hass, mock_config_entry)
+    assert hass.states.get(BATTERY).state == state
+
+    for service, body in ((SERVICE_TURN_ON, "true"), (SERVICE_TURN_OFF, "false")):
+        await _call(hass, service, BATTERY)
+        put = _last_put(aioclient_mock, f"{LEGACY}/batteryusage")
+        assert put[2] == body
+        assert put[3]["Content-Type"] == "text/plain"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [{"exc": TimeoutError()}, {"status": 503}, {"json": []}],
+    ids=["timeout", "http-503", "unexpected"],
+)
+async def test_battery_usage_error_is_not_old_firmware(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    mock_modbus,
+    mock_websocket,
+    answer: dict,
+) -> None:
+    """A failing request must not bring back the ignored setting."""
+    aioclient_mock.get(f"{BASE}{GROUPS}", **answer)
+    register_ksem(aioclient_mock)
+    await _setup_switch(hass, mock_config_entry)
+    assert hass.states.get(BATTERY).state == STATE_UNAVAILABLE
+    assert _gets(aioclient_mock, LEGACY) == 0
+
+
+async def test_battery_usage_groups_seen_once(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_ksem: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A 404 later (KSEM restarting) does not mean old firmware."""
+    mock_ksem.clear_requests()
+    mock_ksem.get(f"{BASE}{GROUPS}", status=404)
+    register_ksem(mock_ksem)
+    await _refresh(hass, freezer)
+    assert hass.states.get(BATTERY).state == STATE_UNAVAILABLE
+    assert _gets(mock_ksem, LEGACY) == 0

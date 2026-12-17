@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
@@ -116,6 +117,8 @@ class KsemWallboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=WALLBOX_INTERVAL,
         )
         self.client = client
+        # The firmware knows the consumer groups, see _battery_usage()
+        self._has_consumer_groups = False
 
     async def _async_update_data(self) -> dict[str, Any]:
         client = self.client
@@ -164,11 +167,7 @@ class KsemWallboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except _OPTIONAL_ERRORS as err:
             _LOGGER.debug("Phase switching not available: %s", err)
             phase_usage = None
-        try:
-            config = await client.get_energyflow_config()
-        except _OPTIONAL_ERRORS as err:
-            _LOGGER.debug("Energy flow configuration not available: %s", err)
-            config = None
+        consumer_groups, config = await self._battery_usage()
         try:
             evse_state = await client.get_evse_state()
         except _OPTIONAL_ERRORS as err:
@@ -178,9 +177,40 @@ class KsemWallboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {
             "evse": result,  # may be empty: system without a wallbox
             "phase_usage_state": phase_usage,
+            "consumer_groups": consumer_groups,
             "energyflow_config": config,
             "evse_state": evse_state,
         }
+
+    async def _battery_usage(self) -> tuple[dict | None, dict | None]:
+        """Return (consumer groups, old energy flow configuration).
+
+        At most one of them is set. The old setting is only read when the
+        firmware does not know the consumer groups: newer firmware (seen on
+        2.8.1) still serves it, but ignores it. So a timeout or a server error
+        gives "unknown", and once the groups were seen there is no way back.
+        """
+        client = self.client
+        try:
+            groups = await client.get_consumer_groups()
+        except _OPTIONAL_ERRORS as err:
+            _LOGGER.debug("Consumer groups not available: %s", err)
+            missing = getattr(err, "status", None) == HTTPStatus.NOT_FOUND
+            # No such service: the web server may also answer with a page
+            if self._has_consumer_groups or not (
+                missing or isinstance(err, ValueError)
+            ):
+                return None, None
+        else:
+            if isinstance(groups, dict):
+                self._has_consumer_groups = True
+                return groups, None
+            return None, None
+        try:
+            return None, await client.get_energyflow_config()
+        except _OPTIONAL_ERRORS as err:
+            _LOGGER.debug("Energy flow configuration not available: %s", err)
+            return None, None
 
 
 class KsemModbusCoordinator(DataUpdateCoordinator[dict[int, Any]]):

@@ -123,9 +123,24 @@
     }),
     'wallbox': dict({
       'data': dict({
-        'energyflow_config': dict({
-          'batteryusage': True,
+        'consumer_groups': dict({
+          'allowsUserPrioritization': False,
+          'consumerGroups': list([
+            dict({
+              'can_use_battery': True,
+              'priority': 0,
+              'type': 'DEVICE_TYPE_ELECTRIC_VEHICLE',
+              'use_battery': True,
+            }),
+            dict({
+              'can_use_battery': False,
+              'priority': 1,
+              'type': 'DEVICE_TYPE_BATTERY',
+              'use_battery': False,
+            }),
+          ]),
         }),
+        'energyflow_config': None,
         'evse': list([
           dict({
             'available': True,
@@ -152,10 +167,10 @@
             'total': 48000,
           }),
           'EvChargingPower': dict({
-            'l1': 2300,
-            'l2': 2300,
-            'l3': 2300,
-            'total': 6900,
+            'l1': 2300000,
+            'l2': 2300000,
+            'l3': 2300000,
+            'total': 6900000,
           }),
           'GridPowerLimit': dict({
             'Active': False,
